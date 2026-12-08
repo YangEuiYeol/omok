@@ -41,7 +41,7 @@
           ${miniBoard(o.moves, 5)}
           <span class="op-name">${o.name}<small>${o.hanja}</small></span>
           <span class="op-eval ev-${O.Openings.evalKey(o.eval)}">${O.Openings.evalLabel(o.eval)}</span>
-          ${(O.BookData || []).some((b) => b.opening === o.id) ? '<span class="op-book-badge">무적수</span>' : ''}
+          ${(O.BookData || []).some((b) => b.opening === o.id) || (O.BigBook && O.BigBook.VIEW[o.id]) ? '<span class="op-book-badge">무적수</span>' : ''}
           ${this._games(o.id).length ? `<span class="op-count">실전 ${this._games(o.id).length}판</span>` : ''}
         </button>`;
       $('opDirect').innerHTML = O.Openings.LIST.filter((o) => o.kind === '직접').map(item).join('');

@@ -16,8 +16,21 @@
     }
 
     // 주형 id에 무적수 자료가 있으면 보여주고, 없으면 숨김
-    open(openingId) {
+    // 작은 자료(books.js)는 바로, 큰 자료(bigbook 파일)는 불러온 뒤에 보여 줌
+    async open(openingId) {
+      const token = (this.token = (this.token || 0) + 1);
       this.book = O.Book ? O.Book.tree(openingId) : null;
+      if (!this.book && O.BigBook && O.BigBook.VIEW[openingId]) {
+        $('opBook').hidden = false;
+        $('bkSrc').textContent = '무적수 자료를 불러오는 중…';
+        $('bkBoard').innerHTML = '';
+        $('bkLine').textContent = '';
+        $('bkOpts').innerHTML = '';
+        const book = await O.BigBook.viewTree(openingId).catch(() => null);
+        if (token !== this.token) return; // 그 사이 다른 주형을 열었음
+        if (!book) { $('bkSrc').textContent = '무적수 자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
+        this.book = book;
+      }
       $('opBook').hidden = !this.book;
       if (!this.book) return;
       $('bkSrc').textContent = `자료: ${this.book.source}`;
