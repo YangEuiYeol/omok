@@ -350,6 +350,7 @@
   onlineSvc.on('game', onOnlineGame);
   onlineSvc.on('peers', () => { if (online) render(); });
   onlineSvc.on('ready', () => { $('onlineBar').hidden = false; });
+  if (onlineSvc.alwaysShow) $('onlineBar').hidden = false;
   onlineSvc.on('error', (t) => flash(t));
   $('onlineBtn').addEventListener('click', () => onlineView.open());
   $('resignBtn').addEventListener('click', () => {

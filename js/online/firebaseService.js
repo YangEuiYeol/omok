@@ -37,6 +37,7 @@
       this.myId = ls.get(UID_KEY) || ('u' + newId());
       ls.set(UID_KEY, this.myId);
       this.myPeer = 'p' + newId();
+      this.alwaysShow = true; // 연결이 안 돼도 버튼을 보여 주고 이유를 안내
       this.hint = '이 페이지에 접속한 사람이 목록에 보여요. 이름을 정하고 상대를 눌러 신청하세요.';
       this.unavailableText = '온라인 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.';
       this.myName = cleanName(ls.get(NAME_KEY)) || '손님' + Math.floor(1000 + Math.random() * 9000);
@@ -48,11 +49,13 @@
 
     async init() {
       const cfg = O.FIREBASE_CONFIG;
-      if (!root.firebase || !cfg || !cfg.databaseURL) return false;
+      const fail = (why) => { this.unavailableText = '온라인 서버에 연결하지 못했어요. ' + why; this._fire('peers', []); return false; };
+      if (!root.firebase) return fail('통신 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.');
+      if (!cfg || !cfg.databaseURL) return fail('서버 설정이 아직 없어요. 잠시 뒤 새로고침해 주세요.');
       try {
         const app = root.firebase.apps.length ? root.firebase.app() : root.firebase.initializeApp(cfg);
         this.db = app.database();
-      } catch (e) { return false; }
+      } catch (e) { return fail('(' + String(e && e.message || e).slice(0, 80) + ')'); }
 
       const lobbyRef = this.db.ref('lobby');
       lobbyRef.on('value', (snap) => {
