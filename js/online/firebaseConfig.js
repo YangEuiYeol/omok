@@ -1,2 +1,5 @@
-// Firebase 웹 앱 설정값 (콘솔 > 프로젝트 설정 > 내 앱). 공개돼도 되는 값이에요.
-self.Omok.FIREBASE_CONFIG = null;
+// Firebase 설정 (Realtime Database만 사용). 웹페이지에 공개돼도 되는 값이에요.
+self.Omok.FIREBASE_CONFIG = {
+  projectId: 'omok-cd75b',
+  databaseURL: 'https://omok-cd75b-default-rtdb.asia-southeast1.firebasedatabase.app',
+};
