@@ -6,8 +6,12 @@
   const { N } = O;
 
   // 자료가 있는 주형 (협월·항성·람월은 자료 구조가 달라 AI용으로 쓸 수 있는 수가 남지 않아 뺌)
-  // D2: 협계_2.lib, I9: 무적수.zip + 은월4포 무적수(25수까지)
-  const AVAILABLE = ['D2', 'D4', 'D7', 'D8', 'D11', 'I4', 'I6', 'I7', 'I9', 'I10', 'I12'];
+  // 출처: 무적수.zip, 협계_2.lib(D2), 은월4포 무적수(I9, 25수까지), 필승정석.lib(15개 주형)
+  // I3·I8은 무적수.zip 자료 구조가 맞지 않아 필승정석 자료만 씀
+  const AVAILABLE = ['D1', 'D2', 'D4', 'D5', 'D6', 'D7', 'D8', 'D10', 'D11', 'D12', 'I3', 'I4', 'I6', 'I7', 'I8', 'I9', 'I10', 'I12'];
+  // 보기 화면 파일과 AI 파일이 다른 주형 (D2: 보기 = 협계_2 전체 갈래, AI = 협계_2 + 필승정석)
+  const AI_FILE = { D2: 'D2ai' };
+  const aiFile = (id) => AI_FILE[id] || id;
   // 무적수 보기 화면에도 보여 줄 주형
   const VIEW = { D2: { name: '계월 무적수', source: '협계_2.lib' } };
   // Worker(js/worker.js)와 화면(index.html)에서 파일 위치 기준이 다름
@@ -68,40 +72,52 @@
     trees[json.o] = { mv, fc, ns, rootList };
   }
 
-  // 그 주형 파일을 불러옴 (Worker 안에서 fetch). 없는 주형이면 아무것도 안 함
-  function ensure(id) {
-    if (trees[id] || !AVAILABLE.includes(id)) return Promise.resolve();
-    if (!loading[id]) {
-      loading[id] = fetch(`${BASE}${id}.json`).then((r) => r.json()).then(addTree)
-        .catch(() => { delete loading[id]; });
+  // 그 주형 파일을 불러옴. 없는 주형이면 아무것도 안 함
+  // forView: 보기 화면용 파일(주형 id 그대로), 아니면 AI용 파일
+  function ensure(id, forView) {
+    if (!AVAILABLE.includes(id)) return Promise.resolve();
+    const file = forView ? id : aiFile(id);
+    if (trees[file]) return Promise.resolve();
+    if (!loading[file]) {
+      loading[file] = fetch(`${BASE}${file}.json`).then((r) => r.json()).then(addTree)
+        .catch(() => { delete loading[file]; });
     }
-    return loading[id];
+    return loading[file];
   }
 
   // 대국 수순(moves)에서 흑이 둘 자료의 수 (없으면 -1). 흑 차례일 때만
+  // 처음 3수가 좌우 대칭인 주형은 맞는 대칭이 둘이라, 자료가 있는 쪽을 찾을 때까지 모두 시도
   function blackMove(moves) {
-    if (!moves || moves.length % 2 !== 0 || moves.length < 4) return -1;
-    const op = openingOf(moves);
-    if (!op) return -1;
-    const tree = trees[op.id];
-    if (!tree) return -1;
+    if (!moves || moves.length % 2 !== 0 || moves.length < 4 || moves[0] !== O.CENTER) return -1;
+    for (let t = 0; t < 8; t++) {
+      const id = CANON.get(`${tp(t, moves[1])},${tp(t, moves[2])}`);
+      if (!id) continue;
+      const tree = trees[aiFile(id)];
+      if (!tree) return -1;
+      const m = follow(tree, moves, t);
+      if (m >= 0) return m;
+    }
+    return -1;
+  }
+
+  function follow(tree, moves, t) {
     let list = tree.rootList;
     for (const p of moves) {
-      const q = tp(op.t, p);
+      const q = tp(t, p);
       let node = list;
       while (node >= 0 && tree.mv[node] !== q) node = tree.ns[node];
       if (node < 0) return -1;
       list = tree.fc[node];
       if (list < 0) return -1;
     }
-    return tp(INV[op.t], tree.mv[list]);
+    return tp(INV[t], tree.mv[list]);
   }
 
   // 보기 화면용 나무: book.js의 tree()와 같은 모양 { name, source, tree: { kids: Map(수 → 노드), lines } }
   // 노드의 kids는 처음 볼 때 만들어서, 큰 나무도 가볍게 다룸. lines = 그 아래 갈래(끝수) 개수
   async function viewTree(id) {
     if (!VIEW[id]) return null;
-    await ensure(id);
+    await ensure(id, true);
     const t = trees[id];
     if (!t) return null;
     if (!t.leaf) {
