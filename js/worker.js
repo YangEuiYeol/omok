@@ -1,0 +1,18 @@
+// 백그라운드 계산 담당: 화면이 멈추지 않도록 AI 수 읽기와 승률 분석을 여기서 처리
+importScripts('engine/board.js', 'engine/rules.js', 'engine/eval.js', 'engine/evalWeights.js', 'engine/threats.js', 'data/books.js', 'engine/book.js', 'engine/bigbook.js', 'engine/search.js');
+
+self.onmessage = async (e) => {
+  const { id, type, board, color, level, moves } = e.data;
+  // AI가 수를 고를 때, 그 주형의 큰 무적수 북 파일이 있으면 먼저 불러옴
+  if (type === 'move' && moves && self.Omok.BigBook) {
+    const op = self.Omok.BigBook.openingOf(moves);
+    if (op) await self.Omok.BigBook.ensure(op.id);
+  }
+  const search = new self.Omok.Search(Uint8Array.from(board));
+  search.moves = moves || null;
+  if (type === 'move') {
+    self.postMessage({ id, type, move: search.bestMove(color, level) });
+  } else if (type === 'analyze') {
+    self.postMessage({ id, type, results: search.analyze(color) });
+  }
+};

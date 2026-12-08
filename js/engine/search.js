@@ -1,0 +1,256 @@
+// 수 읽기: 알파-베타 탐색 + VCF(연속 4 필승) 읽기로 AI의 수를 고르고, 후보 자리별 승률을 계산
+(function (root) {
+  const O = root.Omok;
+  const { N, BLACK, CENTER } = O;
+  const WIN = O.WIN_SCORE;
+  const INF = WIN * 2;
+  const T = () => O.Threats;
+
+  // 난이도: 읽는 깊이, 한 수에 볼 후보 수, 생각 시간(ms), 일부러 섞는 실수, VCF 사용 여부
+  // vcf: 내 연속 4 필승 찾기, guard: 상대 연속 4 필승 막기
+  const LEVELS = {
+    1: { name: '입문', depth: 1, width: 8, time: 400, noise: 2500, blunder: 0.25 },
+    2: { name: '초급', depth: 2, width: 10, time: 800, noise: 400, blunder: 0.05 },
+    3: { name: '중급', depth: 6, width: 10, time: 1500, noise: 0, blunder: 0, vcf: true },
+    4: { name: '고급', depth: 10, width: 12, time: 3000, noise: 0, blunder: 0, vcf: true, guard: true },
+  };
+
+  // 승률로 바꿀 때의 눈금 (점수가 이만큼 앞서면 약 73%)
+  const WINRATE_SCALE = 2000;
+
+  class Search {
+    constructor(board) {
+      this.ev = new O.Evaluator(board);
+      this.width = 10;
+      this.deadline = Infinity;
+      this.aborted = false;
+      this.nodes = 0;
+      this.forbidCache = new Map();
+    }
+
+    _isExactFive(p) {
+      const b = this.ev.b;
+      b[p] = BLACK;
+      const ok = O.Rules.isWin(b, p % N, (p / N) | 0, BLACK);
+      b[p] = 0;
+      return ok;
+    }
+
+    isForbidden(p) {
+      if (!this.ev.mayBeForbidden(p)) return false;
+      const key = this.ev.key + ':' + p;
+      let v = this.forbidCache.get(key);
+      if (v === undefined) {
+        v = O.Rules.isForbidden(this.ev.b, p % N, (p / N) | 0);
+        if (this.forbidCache.size > 200000) this.forbidCache.clear();
+        this.forbidCache.set(key, v);
+      }
+      return v;
+    }
+
+    // c가 둘 후보 수: 바로 이기는 수 → 5 막기 → 좋아 보이는 순서
+    genMoves(c, width) {
+      const ev = this.ev, b = ev.b, o = 3 - c;
+      if (ev.stones === 0) return { win: -1, moves: [CENTER] };
+      const empties = [];
+      for (let p = 0; p < N * N; p++) if (!b[p] && ev.near[p]) empties.push(p);
+
+      for (const p of empties)
+        if (ev.makesFive(p, c) && (c !== BLACK || this._isExactFive(p))) return { win: p, moves: [p] };
+
+      const blocks = empties.filter((p) => ev.makesFive(p, o) && (o !== BLACK || this._isExactFive(p)));
+      if (blocks.length) {
+        const moves = c === BLACK ? blocks.filter((p) => !this.isForbidden(p)) : blocks;
+        return { win: -1, moves, forced: true };
+      }
+
+      const scored = empties.map((p) => [p, ev.pointValue(p, c)]).sort((a, z) => z[1] - a[1]);
+      const moves = [];
+      for (const [p] of scored) {
+        if (c === BLACK && this.isForbidden(p)) continue;
+        moves.push(p);
+        if (moves.length >= width) break;
+      }
+      return { win: -1, moves };
+    }
+
+    _leafScore(c, ply) {
+      const ev = this.ev;
+      if (ev.fourWins[c] > 0) return WIN - ply - 1; // 다음 수에 5를 만들 수 있음
+      return ev.evaluate(c);
+    }
+
+    negamax(c, depth, alpha, beta, ply) {
+      if ((++this.nodes & 511) === 0 && Date.now() > this.deadline) this.aborted = true;
+      if (this.aborted) return 0;
+      if (depth <= 0) return this._leafScore(c, ply);
+      const ev = this.ev;
+      const g = this.genMoves(c, this.width);
+      if (g.win >= 0) return WIN - ply;
+      if (!g.moves.length) return ev.stones >= N * N ? 0 : -(WIN - ply);
+
+      let best = -INF;
+      for (const m of g.moves) {
+        ev.place(m, c);
+        const v = -this.negamax(3 - c, depth - 1, -beta, -alpha, ply + 1);
+        ev.remove(m);
+        if (this.aborted) return 0;
+        if (v > best) best = v;
+        if (v > alpha) alpha = v;
+        if (alpha >= beta) break;
+      }
+      return best;
+    }
+
+    // 뿌리 후보마다 점수 계산. exact면 모든 후보의 정확한 점수를 구함
+    _rootScores(c, moves, depth, exact, fixed) {
+      const out = [];
+      let alpha = -INF;
+      for (const m of moves) {
+        let v;
+        if (fixed && fixed.has(m)) v = fixed.get(m);
+        else {
+          this.ev.place(m, c);
+          v = -this.negamax(3 - c, depth - 1, -INF, exact ? INF : -alpha, 1);
+          this.ev.remove(m);
+          if (this.aborted) return null;
+        }
+        out.push({ p: m, v });
+        if (v > alpha) alpha = v;
+      }
+      return out.sort((a, z) => z.v - a.v);
+    }
+
+    // 상대 연속 4 필승을 막지 못하는 후보는 패배로 표시
+    _guard(c, moves) {
+      const o = 3 - c, lost = new Map();
+      for (const m of moves) {
+        this.ev.place(m, c);
+        if (T().findVCF(this, o, 12, 1500) >= 0) lost.set(m, -(WIN - 30));
+        this.ev.remove(m);
+      }
+      return lost;
+    }
+
+    bestMove(c, level) {
+      const cfg = LEVELS[level] || LEVELS[3];
+      this.width = cfg.width;
+      const g = this.genMoves(c, cfg.width + 2);
+      if (g.win >= 0) return g.win;
+
+      // 중급 이상 흑은 무적수 자료에 있는 국면이면 그 수를 그대로 둠
+      if (c === BLACK && level >= 3) {
+        const bk = this._bookMove(g);
+        if (bk >= 0) return bk;
+        // 큰 무적수 북(대국 수순으로 찾음): 빈 자리이고, 흑 금수가 아니고, 급한 5 막기를 무시하지 않을 때만
+        if (O.BigBook && this.moves) {
+          const bm = O.BigBook.blackMove(this.moves);
+          if (bm >= 0 && !this.ev.b[bm] && !(g.forced && !g.moves.includes(bm)) && !this.isForbidden(bm)) return bm;
+        }
+      }
+      if (!g.moves.length) return -1;
+      if (g.moves.length === 1) return g.moves[0];
+
+      this.deadline = Date.now() + cfg.time;
+      this.aborted = false;
+
+      // 내 연속 4 필승이 있으면 바로 둠
+      if (cfg.vcf && !g.forced) {
+        const v = T().findVCF(this, c, 14, 6000);
+        if (v >= 0) return v;
+      }
+
+      let order = g.moves;
+      let fixed = null;
+      if (cfg.guard) {
+        fixed = this._guard(c, order);
+        if (fixed.size && fixed.size < order.length) order = order.filter((m) => !fixed.has(m)).concat(order.filter((m) => fixed.has(m)));
+      }
+
+      const exact = cfg.noise > 0;
+      let last = null;
+      for (let d = 1; d <= cfg.depth; d++) {
+        const res = this._rootScores(c, order, d, exact, fixed);
+        if (!res) break;
+        last = res;
+        order = res.map((r) => r.p);
+        if (res[0].v >= WIN / 2) break; // 이기는 수를 찾음
+      }
+      if (!last) return order[0];
+
+      if (exact) {
+        const top = last.slice(0, 5);
+        if (Math.random() < cfg.blunder) return top[(Math.random() * top.length) | 0].p;
+        let pick = top[0], bestV = -INF;
+        for (const r of top) {
+          if (r.v >= WIN / 2) return r.p;
+          const v = r.v + Math.random() * cfg.noise;
+          if (v > bestV) { bestV = v; pick = r; }
+        }
+        return pick.p;
+      }
+      return last[0].p;
+    }
+
+    // 무적수 자료의 흑 수 (5 막기가 급한데 그 수가 막는 수가 아니면 쓰지 않음)
+    _bookMove(g) {
+      if (!O.Book) return -1;
+      const bk = O.Book.blackMove(this.ev.b);
+      if (!bk) return -1;
+      if (g && g.forced && !g.moves.includes(bk.move)) return -1;
+      if (this.isForbidden(bk.move)) return -1;
+      this.bookName = bk.name;
+      return bk.move;
+    }
+
+    // 자리별 승률 분석: c가 둘 차례일 때 후보마다 '그 자리에 두면 c의 승률'
+    analyze(c, timeMs = 2000, maxDepth = 8, count = 12) {
+      this.width = 12;
+      const g = this.genMoves(c, count);
+      if (!g.moves.length) return [];
+      if (g.win >= 0) return [{ p: g.win, rate: 100, v: WIN, depth: 0 }];
+      this.deadline = Date.now() + timeMs;
+      this.aborted = false;
+
+      // 상대 연속 4를 못 막는 자리는 0%, 내 연속 4 필승의 첫 수는 100%
+      const fixed = this._guard(c, g.moves);
+      let moves = g.moves;
+      if (!g.forced) {
+        const v = T().findVCF(this, c, 14, 4000);
+        if (v >= 0) {
+          fixed.set(v, WIN - 30);
+          if (!moves.includes(v)) moves = [v, ...moves];
+        }
+      }
+
+      let last = moves.map((p) => ({ p, v: fixed.get(p) || 0 }));
+      let depth = 0;
+      for (let d = 1; d <= maxDepth; d++) {
+        const res = this._rootScores(c, moves, d, true, fixed);
+        if (!res) break;
+        last = res;
+        depth = d;
+      }
+      const out = last.map((r) => ({ p: r.p, rate: toWinRate(r.v), v: r.v, depth }));
+      // 흑 차례에 무적수 자료가 있으면 그 자리를 맨 앞에 '무적수'로 표시
+      if (c === BLACK) {
+        const bk = this._bookMove(g);
+        if (bk >= 0) {
+          const rest = out.filter((r) => r.p !== bk);
+          return [{ p: bk, rate: 100, v: WIN - 50, depth, book: this.bookName }, ...rest];
+        }
+      }
+      return out;
+    }
+  }
+
+  function toWinRate(v) {
+    if (v >= WIN / 2) return 100;
+    if (v <= -WIN / 2) return 0;
+    const r = 100 / (1 + Math.exp(-v / WINRATE_SCALE));
+    return Math.min(99, Math.max(1, Math.round(r)));
+  }
+
+  O.Search = Search;
+  O.LEVELS = LEVELS;
+})(typeof self !== 'undefined' ? self : globalThis);

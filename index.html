@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="렌주 오목">
+<meta name="theme-color" content="#0e3b37">
+<title>렌주 오목</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1>렌주 오목</h1>
+    <div class="top-r">
+      <p class="status" id="status" aria-live="polite">준비 중…</p>
+      <p class="clock" id="clock" hidden></p>
+    </div>
+  </header>
+
+  <section class="table">
+    <div class="board-wrap">
+      <canvas id="board" aria-label="오목판"></canvas>
+      <div class="thinking" id="thinking" hidden><span></span>AI가 생각 중</div>
+    </div>
+
+    <aside class="side" id="playSide">
+      <div class="rate-card" id="rateCard">
+        <div class="rate-head">
+          <span>자리별 승률</span>
+          <button class="switch" id="rateToggle" role="switch" aria-checked="false">
+            <span class="knob"></span><span class="switch-text">꺼짐</span>
+          </button>
+        </div>
+        <div class="rate-body" id="rateBody">
+          <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
+          <p class="rate-line" id="rateLine">켜면 내 차례마다 두기 좋은 자리를 판 위에 숫자(%)로 보여줘요.</p>
+          <div class="legend"><b class="lo">낮음</b><b class="mid">보통</b><b class="hi">높음</b><b class="best">최선</b></div>
+        </div>
+      </div>
+
+      <div class="side-pick">
+        <span>내 돌로 새 게임</span>
+        <div class="pick">
+          <button class="btn" id="playBlack"><i class="dot black"></i>흑으로 시작</button>
+          <button class="btn" id="playWhite"><i class="dot white"></i>백으로 시작</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="undoBtn">무르기</button>
+        <button class="btn" id="openingsBtn">주형</button>
+        <button class="btn" id="recordsBtn">기보</button>
+        <button class="btn primary" id="newBtn">새 게임</button>
+      </div>
+      <div class="online-bar" id="onlineBar" hidden>
+        <button class="btn" id="onlineBtn">온라인 대전</button>
+        <button class="btn" id="resignBtn" hidden>기권</button>
+      </div>
+
+      <p class="info" id="info"></p>
+    </aside>
+
+    <aside class="side review" id="reviewSide" hidden>
+      <div class="rv-head">
+        <div><h2 id="rvTitle">복기</h2><p id="rvMeta"></p></div>
+        <button class="btn small" id="rvExit">대국으로</button>
+      </div>
+
+      <div class="rv-card">
+        <div class="rv-nav" id="rvNav">
+          <button class="btn icon" data-go="first" aria-label="처음">«</button>
+          <button class="btn icon" data-go="prev" aria-label="이전 수">‹</button>
+          <span id="rvCount">0 / 0수</span>
+          <button class="btn icon" data-go="next" aria-label="다음 수">›</button>
+          <button class="btn icon" data-go="last" aria-label="끝">»</button>
+        </div>
+        <input type="range" id="rvSlider" min="0" max="0" value="0" aria-label="수 이동">
+        <div class="rv-move" id="rvMove"></div>
+        <button class="btn small wide" data-go="mistake" id="rvNextMistake">다음 실수로 이동</button>
+        <div class="rv-replay">
+          <p class="rv-label" id="rvReplayLabel">이 장면부터 AI와 다시 두기</p>
+          <div class="pick">
+            <button class="btn small" id="rvReplayB"><i class="dot black"></i>흑으로</button>
+            <button class="btn small" id="rvReplayW"><i class="dot white"></i>백으로</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="rv-progress" id="rvProgress" hidden><div class="meter"><i></i></div><span></span></div>
+
+      <div class="rv-card">
+        <p class="rv-label">내 승률 흐름 <small>실선: 내가 둔 수 · 점선: 최선을 뒀다면 · 점을 누르면 이동</small></p>
+        <div class="fig graph" id="rvGraph"><svg></svg></div>
+      </div>
+
+      <div class="rv-card">
+        <p class="rv-label">아쉬운 수</p>
+        <div class="rv-list" id="rvList"></div>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<div class="sheet" id="setup" hidden>
+  <form class="sheet-card" id="setupForm">
+    <h2>새 게임</h2>
+    <fieldset>
+      <legend>내 돌</legend>
+      <div class="seg" data-name="color">
+        <button type="button" data-value="1">흑 (선공)</button>
+        <button type="button" data-value="2">백 (후공)</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>AI 난이도</legend>
+      <div class="seg" data-name="level">
+        <button type="button" data-value="1">입문</button>
+        <button type="button" data-value="2">초급</button>
+        <button type="button" data-value="3">중급</button>
+        <button type="button" data-value="4">고급</button>
+      </div>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="confirmTap"> 두 번 탭해서 두기 (잘못 누름 방지)</label>
+    <p class="note">렌주룰: 첫 수는 천원(가운데). 흑은 정확히 5목만 승리이고 33·44·장목이 금수(판에 ✕ 표시). 백은 제한이 없고 장목도 승리예요.</p>
+    <div class="sheet-actions">
+      <button type="button" class="btn" id="setupCancel">닫기</button>
+      <button type="submit" class="btn primary">시작</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet" id="records" hidden>
+  <div class="sheet-card">
+    <h2>기보</h2>
+    <ul class="rec-list" id="recList"></ul>
+    <div class="sheet-actions one"><button class="btn" id="recClose">닫기</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="openings" hidden>
+  <div class="sheet-card op-card">
+    <div id="opListView">
+      <h2>26주형</h2>
+      <p class="note">흑1은 천원(가운데), 백2를 바로 옆에 두면 직접주형, 대각선에 두면 간접주형이에요. 흑3의 위치로 이름이 정해져요. 평가는 양쪽이 정답 수순대로 뒀을 때의 이론 결과예요(출처: renju.in). '이론상 흑 필승'도 흑이 그 수순을 알고 정확히 둬야 이기는 것이라, 실전에서는 백이 이기는 판도 많아요.</p>
+      <h3 class="op-h">직접주형</h3>
+      <div class="op-grid" id="opDirect"></div>
+      <h3 class="op-h">간접주형</h3>
+      <div class="op-grid" id="opIndirect"></div>
+      <div class="sheet-actions one"><button class="btn" id="opClose">닫기</button></div>
+    </div>
+    <div id="opDetail" hidden>
+      <button class="op-back" id="opBack">‹ 주형 목록</button>
+      <h2 id="opName"></h2>
+      <p class="op-meta" id="opMeta"></p>
+      <div class="op-board" id="opBoard"></div>
+      <p class="op-moves" id="opMoves"></p>
+      <div class="op-book" id="opBook" hidden>
+        <p class="op-ref-title">무적수 보기 <span id="bkSrc"></span></p>
+        <div class="op-board" id="bkBoard"></div>
+        <p class="op-moves" id="bkLine"></p>
+        <div id="bkOpts"></div>
+        <div class="bk-nav">
+          <button class="btn small" id="bkBack">‹ 한 수 뒤로</button>
+          <button class="btn small" id="bkReset">처음으로</button>
+        </div>
+        <p class="note">백이 둘 자리를 고르면 백 수가 먼저 놓이고, 다음 버튼으로 흑의 무적수를 한 수씩 볼 수 있어요. 중급 이상 AI는 흑일 때 이 수순을 그대로 둬요. 자료에 없는 수를 백이 두면 그때부터는 AI가 직접 읽어서 둬요.</p>
+      </div>
+      <div class="op-ref" id="opRef" hidden>
+        <p class="op-ref-title"><span id="opRefTitle"></span><span id="opRefResult"></span></p>
+        <div class="op-nav" id="opNav">
+          <button class="btn icon" data-s="first" aria-label="처음(3수)">«</button>
+          <button class="btn icon" data-s="prev" aria-label="이전 수">‹</button>
+          <span id="opStep"></span>
+          <button class="btn icon" data-s="next" aria-label="다음 수">›</button>
+          <button class="btn icon" data-s="last" aria-label="끝">»</button>
+        </div>
+      </div>
+      <div class="op-pro" id="opPro" hidden>
+        <p class="op-ref-title">실전 기보 <span id="opProSum"></span></p>
+        <div class="op-filter" id="opFilter">
+          <button data-f="all">전체</button><button data-f="1">흑 승</button><button data-f="2">백 승</button><button data-f="0">무승부</button>
+        </div>
+        <div class="op-games" id="opGames"></div>
+        <p class="note">보내주신 기보 파일(RHL2006, MST-MM-40, rps)의 실제 대국이에요. 렌주 규칙에 맞고 15수 이상인 판만 넣었어요. 기권으로 끝난 판이 많아서 마지막 수에서 오목이 완성되지 않을 수 있어요.</p>
+      </div>
+      <p class="note op-none" id="opNone" hidden>이 주형은 보내주신 파일에 실전 기보가 없어요.</p>
+      <p class="note">아래 버튼을 누르면 이 3수가 놓인 판에서 지금 난이도로 AI와 이어서 둬요.</p>
+      <div class="sheet-actions">
+        <button class="btn" id="opBlack">흑으로 진행</button>
+        <button class="btn primary" id="opWhite">백으로 진행</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="online" hidden>
+  <div class="sheet-card">
+    <h2>온라인 대전</h2>
+    <label class="on-nick" id="onNickRow" hidden>내 이름
+      <input id="onNick" maxlength="12" autocomplete="nickname" enterkeyhint="done">
+    </label>
+    <fieldset>
+      <legend>내 돌</legend>
+      <div class="seg" id="onColor">
+        <button type="button" data-c="1">흑 (선공)</button>
+        <button type="button" data-c="2">백 (후공)</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>한 수 제한 시간</legend>
+      <div class="seg" id="onLimit">
+        <button type="button" data-l="15">15초</button>
+        <button type="button" data-l="30">30초</button>
+        <button type="button" data-l="60">60초</button>
+      </div>
+    </fieldset>
+    <p class="note">기본 시간을 넘기면 15초 초읽기가 3회 있어요. 15초를 다 넘길 때마다 1회씩 줄고, 3회를 모두 쓰면 시간패예요.</p>
+    <p class="note" id="onState"></p>
+    <div class="on-list" id="onPeers"></div>
+    <div class="on-wait" id="onWait" hidden>
+      <span id="onWaitText"></span>
+      <button class="btn small" id="onCancel">신청 취소</button>
+    </div>
+    <p class="on-msg" id="onMsg" role="status"></p>
+    <p class="note"><span id="onHint">초대받아 로그인한 사람끼리만 대전할 수 있어요.</span> 대국 중에는 자리별 승률과 무르기가 꺼져요. 연결이 끊겨도 다시 들어오면 하던 판을 이어서 둬요.</p>
+  </div>
+</div>
+
+<div class="sheet" id="invite" hidden>
+  <div class="sheet-card result-card">
+    <h2>대국 신청</h2>
+    <p id="invText"></p>
+    <div class="sheet-actions">
+      <button class="btn" id="invDecline">거절</button>
+      <button class="btn primary" id="invAccept">수락</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="result" hidden>
+  <div class="sheet-card result-card">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <div class="sheet-actions">
+      <button class="btn" id="resultClose">판 보기</button>
+      <button class="btn" id="resultReview">복기하기</button>
+      <button class="btn primary" id="resultAgain">다시 하기</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/engine/board.js"></script>
+<script src="js/engine/rules.js"></script>
+<script src="js/engine/eval.js"></script>
+<script src="js/engine/evalWeights.js"></script>
+<script src="js/engine/threats.js"></script>
+<script src="js/data/books.js"></script>
+<script src="js/engine/book.js"></script>
+<script src="js/engine/search.js"></script>
+<script src="js/engineClient.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui/boardView.js"></script>
+<script src="js/ui/settings.js"></script>
+<script src="js/records.js"></script>
+<script src="js/review.js"></script>
+<script src="js/ui/reviewView.js"></script>
+<script src="js/openings.js"></script>
+<script src="js/ui/miniBoard.js"></script>
+<script src="js/data/proGames.js"></script>
+<script src="js/ui/bookView.js"></script>
+<script src="js/ui/openingsView.js"></script>
+<script src="js/online/turnClock.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="js/online/firebaseConfig.js"></script>
+<script src="js/online/firebaseService.js"></script>
+<script src="js/ui/onlineView.js"></script>
+<script src="js/ui/sheetNav.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
