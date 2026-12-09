@@ -6,10 +6,10 @@
   const miniBoard = (...a) => O.MiniBoard(...a);
 
   class OpeningsView {
-    constructor({ onPlay }) {
+    constructor({ onPlay, engine }) {
       this.onPlay = onPlay;
       this.current = null;
-      this.bookView = new O.BookView();
+      this.bookView = new O.BookView(engine);
       this._renderList();
       $('opClose').addEventListener('click', () => this.close());
       $('opBack').addEventListener('click', () => this._showList());

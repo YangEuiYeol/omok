@@ -4,12 +4,23 @@
   const $ = (id) => document.getElementById(id);
   const MARKS = 'abcdefghijklmnopqrstuvwxyz';
 
+  const AI_TIME = 5000; // AI 연구 한 수 생각 시간(ms)
+
   class BookView {
-    constructor() {
+    constructor(engine) {
+      this.engine = engine;
       this.book = null;
       $('bkOpts').addEventListener('click', (e) => {
         const b = e.target.closest('[data-p]');
         if (b) this._choose(Number(b.dataset.p));
+        if (e.target.closest('#bkAsk')) this._askAI();
+      });
+      // 판을 직접 누르면 그 자리에 다음 돌을 둠 (자료 밖이면 AI 연구로 이어감)
+      $('bkBoard').addEventListener('click', (e) => {
+        const svg = $('bkBoard').querySelector('svg');
+        if (!svg || !this.book || this.thinking) return;
+        const p = O.MiniBoard.pointAt(svg, this.size, e.clientX, e.clientY);
+        if (p >= 0) this._choose(p);
       });
       $('bkBack').addEventListener('click', () => this._back());
       $('bkReset').addEventListener('click', () => this._reset());
@@ -19,6 +30,7 @@
     // 작은 자료(books.js)는 바로, 큰 자료(bigbook 파일)는 불러온 뒤에 보여 줌
     async open(openingId) {
       const token = (this.token = (this.token || 0) + 1);
+      this._stopAI();
       this.book = O.Book ? O.Book.tree(openingId) : null;
       if (!this.book && O.BigBook && O.BigBook.VIEW[openingId]) {
         $('opBook').hidden = false;
@@ -38,9 +50,12 @@
     }
 
     _reset() {
+      this._stopAI();
       this.moves = [];
       this.node = this.book.tree;
       this.history = [];
+      this.ai = new Set();   // AI 연구로 둔 수의 번호(0부터)
+      this.outAt = -1;       // 자료를 벗어난 첫 수의 번호
       // 주형의 처음 3수는 자동으로 놓음
       for (let i = 0; i < 3 && this.node.kids.size; i++) this._push([...this.node.kids.keys()][0]);
       this._autoBlack();
@@ -49,46 +64,116 @@
 
     _push(p) {
       this.moves.push(p);
-      this.node = this.node.kids.get(p);
+      this.node = this.node ? this.node.kids.get(p) || null : null;
     }
 
     // 흑 차례이고 무적수가 하나뿐이면 바로 놓음
     _autoBlack() {
-      while (this.moves.length % 2 === 0 && this.node.kids.size === 1) this._push([...this.node.kids.keys()][0]);
+      while (this.node && this.moves.length % 2 === 0 && this.node.kids.size === 1) this._push([...this.node.kids.keys()][0]);
     }
 
+    _snapshot() {
+      this.history.push({ moves: this.moves.slice(), node: this.node, ai: new Set(this.ai), outAt: this.outAt });
+    }
+
+    // 다음 돌 두기: 자료에 있으면 자료대로, 없으면 '자료 밖'으로 두고 흑 차례면 AI에게 물음
     _choose(p) {
-      if (!this.node.kids.has(p)) return;
-      this.history.push({ moves: this.moves.slice(), node: this.node });
+      if (this.moves.includes(p)) return;
+      const color = this.moves.length % 2 === 0 ? O.BLACK : O.WHITE;
+      const board = this._board();
+      if (color === O.BLACK && O.Rules.isForbidden(board, O.xOf(p), O.yOf(p))) return;
+      if (this._over()) return;
+      this._stopAI();
+      this._snapshot();
+      const inBook = this.node && this.node.kids.has(p);
+      if (!inBook && this.outAt < 0) this.outAt = this.moves.length;
       this._push(p);
       this._render();
+      if (!this._over() && this.moves.length % 2 === 0 && !(this.node && this.node.kids.size)) this._askAI();
+    }
+
+    _board() {
+      const b = O.createBoard();
+      this.moves.forEach((m, i) => { b[m] = i % 2 ? O.WHITE : O.BLACK; });
+      return b;
+    }
+
+    // 마지막 수로 오목이 완성됐는지
+    _over() {
+      const n = this.moves.length;
+      if (!n) return false;
+      const b = this._board(), m = this.moves[n - 1];
+      return O.Rules.isWin(b, O.xOf(m), O.yOf(m), (n - 1) % 2 ? O.WHITE : O.BLACK);
+    }
+
+    // 흑 차례에 자료가 없으면 고급 AI가 길게 읽어 흑 수를 찾음
+    _askAI() {
+      if (!this.engine || this.thinking || this.moves.length % 2 !== 0 || this._over()) return;
+      const token = (this.aiToken = (this.aiToken || 0) + 1);
+      this.thinking = true;
+      this._render();
+      this.engine.request('research', { type: 'move', board: this._board(), color: O.BLACK, level: 4, moves: this.moves.slice(), time: AI_TIME })
+        .then(({ move }) => {
+          if (token !== this.aiToken) return;
+          this.thinking = false;
+          if (move < 0 || this.moves.includes(move)) { this.aiFail = true; this._render(); return; }
+          this.aiFail = false;
+          this.ai.add(this.moves.length);
+          this._push(move);
+          this._render();
+        })
+        .catch(() => {});
+    }
+
+    _stopAI() {
+      if (this.thinking && this.engine) this.engine.cancel('research');
+      this.aiToken = (this.aiToken || 0) + 1;
+      this.thinking = false;
+      this.aiFail = false;
     }
 
     _back() {
       const h = this.history.pop();
       if (!h) return;
+      this._stopAI();
       this.moves = h.moves;
       this.node = h.node;
+      this.ai = h.ai;
+      this.outAt = h.outAt;
       this._render();
     }
 
     _render() {
-      const kids = [...this.node.kids.entries()].sort((a, z) => z[1].lines - a[1].lines);
+      const kids = this.node ? [...this.node.kids.entries()].sort((a, z) => z[1].lines - a[1].lines) : [];
       const blackTurn = this.moves.length % 2 === 0;
       const marks = kids.map(([p], i) => ({ p, text: MARKS[i] || '' }));
-      const size = O.MiniBoard.fitSize([...this.moves, ...kids.map(([p]) => p)]);
-      $('bkBoard').innerHTML = O.MiniBoard(this.moves, size, { numbers: true, labels: true, markLast: this.moves.length > 3, marks });
+      this.size = O.MiniBoard.fitSize([...this.moves, ...kids.map(([p]) => p)]);
+      $('bkBoard').innerHTML = O.MiniBoard(this.moves, this.size, { numbers: true, labels: true, markLast: this.moves.length > 3, marks, rings: this.ai });
 
       const n = this.moves.length;
       const last = this.moves[n - 1];
       let line;
       if (n <= 3) line = '주형 3수 · 다음은 백 4수';
-      else line = n % 2 ? `${n}수째 흑 ${O.label(last)} (무적수) · 다음은 백 차례` : `${n}수째 백 ${O.label(last)} · 다음은 흑 차례`;
+      else {
+        const k = n - 1;
+        const tag = this.ai.has(k) ? ' (AI 연구)' : k === this.outAt ? ' (자료 밖)' : this.outAt >= 0 && k > this.outAt ? '' : n % 2 ? ' (무적수)' : '';
+        line = `${n}수째 ${n % 2 ? '흑' : '백'} ${O.label(last)}${tag} · ${this._over() ? `${n % 2 ? '흑' : '백'} 오목 완성` : `다음은 ${n % 2 ? '백' : '흑'} 차례`}`;
+      }
       $('bkLine').textContent = line;
 
       let html;
-      if (!kids.length) {
-        html = `<p class="bk-end">${n % 2 ? '자료의 수순이 여기서 끝나요. 흑이 이기는 모양으로 정리된 장면이에요.' : '자료에 이 다음 흑 수가 없어요.'}</p>`;
+      const tapHint = '<p class="bk-tip">목록에 없는 자리도 판을 눌러 둘 수 있어요. 자료 밖이면 AI가 흑 응수를 찾아요(AI 연구, 고리 표시).</p>';
+      if (this._over()) {
+        html = `<p class="bk-end">오목이 완성됐어요.${this.outAt >= 0 ? ' 자료 밖 수순은 AI 연구 결과라 확실한 무적수는 아니에요.' : ''}</p>`;
+      } else if (this.thinking) {
+        html = `<p class="bk-end">AI가 흑 수를 찾는 중… (약 ${AI_TIME / 1000}초)</p>`;
+      } else if (!kids.length) {
+        if (blackTurn) {
+          html = `<p class="bk-end">${this.aiFail ? 'AI가 둘 수를 찾지 못했어요.' : '자료에 이 다음 흑 수가 없어요.'}</p>
+            <button class="btn small wide" id="bkAsk">AI에게 흑 수 묻기 (AI 연구)</button>`;
+        } else {
+          html = `<p class="bk-end">${this.outAt >= 0 ? '자료 밖 수순이에요. 판을 눌러 백 수를 두면 AI가 흑 응수를 찾아요.' : '자료의 수순이 여기서 끝나요. 흑이 이기는 모양으로 정리된 장면이에요. 판을 눌러 백 수를 더 둬 볼 수 있어요.'}</p>`;
+        }
       } else {
         if (blackTurn && kids.length === 1) {
           // 흑 무적수가 하나면 '다음' 버튼 하나로 한 수씩 넘김
@@ -98,6 +183,7 @@
           const who = blackTurn ? '흑의 무적수가 여러 개예요 (판의 글자)' : '백이 둘 수 있는 자리 (판의 글자)';
           html = `<p class="bk-who">${who}</p><div class="bk-grid">` + kids.map(([p, k], i) =>
             `<button class="bk-opt ${blackTurn ? 'is-b' : ''}" data-p="${p}"><b>${MARKS[i] || ''}</b>${O.label(p)}<small>${k.lines}갈래</small></button>`).join('') + '</div>';
+          if (!blackTurn) html += tapHint;
         }
       }
       $('bkOpts').innerHTML = html;

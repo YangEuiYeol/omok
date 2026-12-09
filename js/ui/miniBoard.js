@@ -5,7 +5,8 @@
 
   // moves: 놓인 수(흑부터 번갈아), numbers: 수 번호, labels: 좌표, markLast: 마지막 수 빨간 번호
   // marks: [{ p, text }] 빈 자리에 작은 글자 표시 (예: 백이 둘 수 있는 자리 a, b, c)
-  function miniBoard(moves, n, { numbers = false, labels = false, markLast = false, marks = [] } = {}) {
+  // rings: 돌 번호(0부터) 집합 — 그 돌에 고리를 그림 (무적수 보기의 'AI 연구' 수)
+  function miniBoard(moves, n, { numbers = false, labels = false, markLast = false, marks = [], rings = null } = {}) {
     const lo = 7 - (n - 1) / 2;
     const s = 24, pad = labels ? 22 : 14;
     const W = pad * 2 + s * (n - 1);
@@ -23,6 +24,7 @@
       const x = pos(O.xOf(m)), y = pos(O.yOf(m));
       const black = k % 2 === 0;
       g += `<circle cx="${x}" cy="${y}" r="${s * 0.44}" class="${black ? 'mb-b' : 'mb-w'}"/>`;
+      if (rings && rings.has(k)) g += `<circle cx="${x}" cy="${y}" r="${s * 0.5}" class="mb-ring"/>`;
       if (numbers) g += `<text x="${x}" y="${y + 5}" class="mb-num ${black ? 'on-b' : 'on-w'}${markLast && k === moves.length - 1 ? ' last' : ''}">${k + 1}</text>`;
     });
     for (const { p, text } of marks) {
@@ -30,6 +32,15 @@
       g += `<circle cx="${x}" cy="${y}" r="${s * 0.36}" class="mb-mark"/><text x="${x}" y="${y + 4}" class="mb-mtxt">${text}</text>`;
     }
     return `<svg viewBox="0 0 ${W} ${W}" role="img" aria-hidden="true">${g}</svg>`;
+  }
+
+  // 그림 위 누른 곳 → 판 좌표 (miniBoard와 같은 배치). 판 밖이면 -1
+  function pointAt(svg, n, clientX, clientY, labels = true) {
+    const r = svg.getBoundingClientRect();
+    const lo = 7 - (n - 1) / 2, s = 24, pad = labels ? 22 : 14, W = pad * 2 + s * (n - 1);
+    const i = Math.round((((clientX - r.left) / r.width) * W - pad) / s) + lo;
+    const j = Math.round((((clientY - r.top) / r.height) * W - pad) / s) + lo;
+    return i < lo || j < lo || i >= lo + n || j >= lo + n ? -1 : O.idx(i, j);
   }
 
   // 수들이 퍼진 범위에 맞는 판 크기 (최소 9줄, 최대 15줄)
@@ -41,4 +52,5 @@
 
   O.MiniBoard = miniBoard;
   O.MiniBoard.fitSize = fitSize;
+  O.MiniBoard.pointAt = pointAt;
 })(self);

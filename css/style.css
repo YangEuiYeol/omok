@@ -313,3 +313,10 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .on-nick[hidden] { display: none; }
 .on-nick input { flex: 1; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #c9c1ad; background: #fff; color: #1d2422; font: 500 16px "Noto Sans KR", sans-serif; }
 .side-pick .swap { width: 100%; margin-top: 8px; min-height: 44px; font-size: 15px; }
+.rv-book { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.rv-book b { color: var(--ink); }
+.rv-book .btn { margin-left: 6px; min-height: 32px; padding: 0 10px; }
+.badge.g-out { background: #8a5cd6; color: #fff; }
+.mb-ring { fill: none; stroke: #8a5cd6; stroke-width: 2.5; }
+#bkBoard { cursor: pointer; }
+.bk-tip { margin: 8px 0 0; font-size: 13px; color: var(--muted); }

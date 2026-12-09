@@ -235,23 +235,28 @@
     }
 
     // 자리별 승률 분석: c가 둘 차례일 때 후보마다 '그 자리에 두면 c의 승률'
-    analyze(c, timeMs = 2000, maxDepth = 8, count = 12) {
+    // 자리별 승률. 확실한 것은 먼저 정해 둠:
+    //  내 연속 4(VCF)·4·3(VCT) 필승의 첫 수 → 100%, 상대 연속 4·4·3 필승을 못 막는 자리 → 0%
+    //  흑 차례에 무적수 자료(작은 책·큰 책)에 있는 수 → 맨 앞에 '무적수'로
+    analyze(c, timeMs = 3000, maxDepth = 8, count = 12) {
       this.width = 12;
       const g = this.genMoves(c, count);
       if (!g.moves.length) return [];
       if (g.win >= 0) return [{ p: g.win, rate: 100, v: WIN, depth: 0 }];
-      this.deadline = Date.now() + timeMs;
+      const start = Date.now();
+      this.deadline = start + timeMs;
       this.aborted = false;
 
-      // 상대 연속 4를 못 막는 자리는 0%, 내 연속 4 필승의 첫 수는 100%
       const fixed = this._guard(c, g.moves);
       let moves = g.moves;
       if (!g.forced) {
-        const v = T().findVCF(this, c, 14, 4000);
+        let v = T().findVCF(this, c, 14, 4000);
+        if (v < 0 && O.VCT) v = O.VCT.findVCT(this, c, { ...ANALYZE_VCT, deadline: start + timeMs * 0.25 });
         if (v >= 0) {
           fixed.set(v, WIN - 30);
           if (!moves.includes(v)) moves = [v, ...moves];
         }
+        if (O.VCT) moves = this._guardVCT(c, moves, fixed, { ...ANALYZE_GUARD, time: timeMs * 0.35 });
       }
 
       let last = moves.map((p) => ({ p, v: fixed.get(p) || 0 }));
@@ -263,17 +268,25 @@
         depth = d;
       }
       const out = last.map((r) => ({ p: r.p, rate: toWinRate(r.v), v: r.v, depth }));
-      // 흑 차례에 무적수 자료가 있으면 그 자리를 맨 앞에 '무적수'로 표시
       if (c === BLACK) {
-        const bk = this._bookMove(g);
-        if (bk >= 0) {
+        let bk = this._bookMove(g), name = this.bookName;
+        if (bk < 0 && O.BigBook && this.moves) {
+          const bm = O.BigBook.blackMove(this.moves);
+          if (bm >= 0 && !this.ev.b[bm] && !(g.forced && !g.moves.includes(bm)) && !this.isForbidden(bm)) { bk = bm; name = '무적수 자료'; }
+        }
+        // 상대 필승을 못 막는 수로 판정된 자리는 무적수라도 앞에 두지 않음
+        if (bk >= 0 && !(fixed.get(bk) < 0)) {
           const rest = out.filter((r) => r.p !== bk);
-          return [{ p: bk, rate: 100, v: WIN - 50, depth, book: this.bookName }, ...rest];
+          return [{ p: bk, rate: 100, v: WIN - 50, depth, book: name }, ...rest];
         }
       }
       return out;
     }
   }
+
+  // 승률 표시용 VCT 설정 (대국 AI보다 조금 가볍게)
+  const ANALYZE_VCT = { depth: 10, width: 12, budget: 40000, counter: 1 };
+  const ANALYZE_GUARD = { depth: 8, width: 10, budget: 15000, each: 4000, counter: 1 };
 
   function toWinRate(v) {
     if (v >= WIN / 2) return 100;

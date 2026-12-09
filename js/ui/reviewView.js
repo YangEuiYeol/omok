@@ -111,6 +111,33 @@
       // 첫 화면: 분석이 있으면 가장 큰 실수 직전, 없으면 처음부터
       this.step(this._worstStep() ?? 0);
       if (!this.done) this._runAnalysis();
+      this._traceBook(rec);
+    }
+
+    // 무적수 자료와 어디까지 같은지 찾아 '무적수 밖' 표시
+    _traceBook(rec) {
+      this.book = null;
+      $('rvBook').hidden = true;
+      if (!O.BigBook) return;
+      O.BigBook.trace(rec.moves).then((b) => {
+        if (this.rec !== rec || !b) return;
+        this.book = b;
+        this._renderBook();
+        this.step(this.s);
+      }).catch(() => {});
+    }
+
+    _renderBook() {
+      const b = this.book, el = $('rvBook'), moves = this.rec.moves;
+      el.hidden = !b;
+      if (!b) return;
+      if (b.n >= moves.length) { el.textContent = '끝까지 무적수 자료 안의 수순이에요.'; return; }
+      if (b.none) { el.textContent = '이 주형은 이 방향의 무적수 자료가 없어요.'; return; }
+      const k = b.n; // 자료를 벗어난 수의 번호(0부터)
+      const alt = b.next.length ? ` · 자료에는 ${b.next.slice(0, 4).map(O.label).join(', ')}` : '';
+      el.innerHTML = `무적수: ${k}수까지 자료와 같아요. <b>${k + 1}수째 ${colorName(R().colorAt(k))} ${O.label(moves[k])}부터 무적수 밖</b>${alt}
+        <button class="btn small" id="rvBookGo">그 장면 보기</button>`;
+      $('rvBookGo').addEventListener('click', () => this.step(k + 1));
     }
 
     close() {
@@ -209,6 +236,11 @@
       } else {
         el.textContent = `${s + 1}수째 AI 차례 → ${O.label(moves[s])}. 다음을 누르면 내 차례로 넘어가요.`;
       }
+      // 방금 놓인 수가 무적수 자료를 벗어난 수면 표시
+      const b = this.book;
+      if (b && !b.none && b.n < moves.length && s === b.n + 1) {
+        el.insertAdjacentHTML('afterbegin', `<span class="badge g-out">${s}수째 무적수 밖</span>`);
+      }
     }
 
     _renderProgress() {
@@ -217,7 +249,7 @@
       p.hidden = false;
       const n = this.analysis.length, t = Math.max(1, this.total);
       p.querySelector('i').style.width = (n / t) * 100 + '%';
-      p.querySelector('span').textContent = `내 수 분석 중 ${n} / ${this.total} (한 수에 약 2초)`;
+      p.querySelector('span').textContent = `내 수 분석 중 ${n} / ${this.total} (한 수에 약 3초)`;
     }
 
     _renderList() {

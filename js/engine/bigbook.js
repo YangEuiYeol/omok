@@ -123,6 +123,48 @@
     return tp(INV[t], tree.mv[list]);
   }
 
+  // 대국 수순이 무적수 자료와 몇 수까지 같은지 (복기의 '무적수 밖' 표시용)
+  // 작은 책(books.js), 보기 파일, AI 파일을 모두 봄. 반환: { id, n, next } 또는 자료가 없으면 null
+  //   n = 처음부터 자료와 같은 수의 개수, next = 그 다음 자리에서 자료에 있던 수들(대국 방향 좌표)
+  async function trace(moves) {
+    if (!moves || moves.length < 3 || moves[0] !== O.CENTER) return null;
+    let best = null;
+    for (let t = 0; t < 8; t++) {
+      const id = CANON.get(`${tp(t, moves[1])},${tp(t, moves[2])}`);
+      if (!id) continue;
+      const cm = moves.map((p) => tp(t, p));
+      const back = (q) => tp(INV[t], q);
+      const take = (n, next) => { if (!best || n > best.n) best = { id, n, next: next.map(back) }; };
+      const small = O.Book && O.Book.tree(id);
+      if (small) {
+        let node = small.tree, n = 0;
+        for (const q of cm) { const k = node.kids.get(q); if (!k) break; node = k; n++; }
+        take(n, n < cm.length ? [...node.kids.keys()] : []);
+      }
+      if (AVAILABLE.includes(id)) {
+        await ensure(id);
+        if (VIEW[id]) await ensure(id, true);
+        for (const f of [aiFile(id), VIEW[id] ? viewFile(id) : null]) {
+          const tr = f && trees[f];
+          if (!tr) continue;
+          let list = tr.rootList, n = 0;
+          for (const q of cm) {
+            let node = list;
+            while (node >= 0 && tr.mv[node] !== q) node = tr.ns[node];
+            if (node < 0) break;
+            n++; list = tr.fc[node];
+            if (list < 0) break;
+          }
+          const next = [];
+          if (n < cm.length) for (let c = list; c >= 0; c = tr.ns[c]) next.push(tr.mv[c]);
+          take(n, next);
+        }
+      }
+    }
+    if (best && best.n <= 3) best = { ...best, none: !best.next.length };
+    return best;
+  }
+
   // 보기 화면용 나무: book.js의 tree()와 같은 모양 { name, source, tree: { kids: Map(수 → 노드), lines } }
   // 노드의 kids는 처음 볼 때 만들어서, 큰 나무도 가볍게 다룸. lines = 그 아래 갈래(끝수) 개수
   async function viewTree(id) {
@@ -158,5 +200,5 @@
     return { ...VIEW[id], opening: id, tree: node(t.rootList, total) };
   }
 
-  O.BigBook = { AVAILABLE, VIEW, openingOf, addTree, ensure, blackMove, viewTree };
+  O.BigBook = { AVAILABLE, VIEW, openingOf, addTree, ensure, blackMove, viewTree, trace };
 })(typeof self !== 'undefined' ? self : globalThis);

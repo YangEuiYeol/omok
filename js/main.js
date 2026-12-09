@@ -158,7 +158,7 @@
     const token = ++analysisToken;
     analyzing = true;
     render();
-    engine.request('analysis', { type: 'analyze', board: game.board, color: game.human })
+    engine.request('analysis', { type: 'analyze', board: game.board, color: game.human, moves: game.moves.slice() })
       .then((d) => {
         if (token !== analysisToken) return;
         analyzing = false;
@@ -276,7 +276,7 @@
   // 메인 화면에서 바로 흑/백을 골라 새 게임 (난이도는 그대로)
   $('playBlack').addEventListener('click', () => newGame({ color: O.BLACK }));
   $('playWhite').addEventListener('click', () => newGame({ color: O.WHITE }));
-  const openings = new O.OpeningsView({ onPlay: (o, color) => newGame({ color }, o) });
+  const openings = new O.OpeningsView({ onPlay: (o, color) => newGame({ color }, o), engine });
   O.SheetNav.init();
   // 주형 상세 화면에서 뒤로가기 → 주형 목록
   O.SheetNav.register('openings', { back: () => openings.back() });
