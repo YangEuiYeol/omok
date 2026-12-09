@@ -4,7 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const MARKS = 'abcdefghijklmnopqrstuvwxyz';
 
-  const AI_TIME = 5000; // AI 연구 한 수 생각 시간(ms)
+  const AI_TIME = 5000; // AI 연구: 자료 밖 흑 수 찾는 시간(ms)
+  const WHITE_TIME = 3000; // 백 차례 추천 자리 찾는 시간(ms)
 
   class BookView {
     constructor(engine) {
@@ -63,6 +64,7 @@
       for (let i = 0; i < 3 && this.node.kids.size; i++) this._push([...this.node.kids.keys()][0]);
       this._autoBlack();
       this._render();
+      this._afterMove();
     }
 
     _push(p) {
@@ -92,6 +94,7 @@
         this._choose(p, true);
       }
       this._render();
+      this._afterMove();
     }
 
     // quiet: 수순 따라 놓기 중이라 AI에게 묻지 않음
@@ -111,7 +114,7 @@
       this._push(p);
       if (quiet) return;
       this._render();
-      if (!this._over() && this.moves.length % 2 === 0 && !(this.node && this.node.kids.size)) this._askAI();
+      this._afterMove();
     }
 
     _board() {
@@ -128,13 +131,21 @@
       return O.Rules.isWin(b, O.xOf(m), O.yOf(m), (n - 1) % 2 ? O.WHITE : O.BLACK);
     }
 
-    // 흑 차례에 자료가 없으면 고급 AI가 길게 읽어 흑 수를 찾음. 찾은 자리는 판에 'AI'로 표시만 하고 두는 건 직접
+    // 수가 놓인 뒤: 백 차례면 백 추천 자리를, 자료가 없는 흑 차례면 흑 수를 AI에게 물음
+    _afterMove() {
+      if (this._over()) return;
+      const blackTurn = this.moves.length % 2 === 0;
+      if (!blackTurn || !(this.node && this.node.kids.size)) this._askAI();
+    }
+
+    // 고급 AI가 지금 차례의 좋은 자리를 찾음. 찾은 자리는 판에 'AI'로 표시만 하고 두는 건 직접
     _askAI() {
-      if (!this.engine || this.thinking || this.moves.length % 2 !== 0 || this._over()) return;
+      if (!this.engine || this.thinking || this._over()) return;
+      const color = this.moves.length % 2 === 0 ? O.BLACK : O.WHITE;
       const token = (this.aiToken = (this.aiToken || 0) + 1);
       this.thinking = true;
       this._render();
-      this.engine.request('research', { type: 'move', board: this._board(), color: O.BLACK, level: 4, moves: this.moves.slice(), time: AI_TIME })
+      this.engine.request('research', { type: 'move', board: this._board(), color, level: 4, moves: this.moves.slice(), time: color === O.BLACK ? AI_TIME : WHITE_TIME })
         .then(({ move }) => {
           if (token !== this.aiToken) return;
           this.thinking = false;
@@ -163,6 +174,7 @@
       this.ai = h.ai;
       this.outAt = h.outAt;
       this._render();
+      this._afterMove();
     }
 
     _render() {
@@ -179,39 +191,42 @@
       if (n <= 3) line = '주형 3수 · 다음은 백 4수';
       else {
         const k = n - 1;
-        const tag = this.ai.has(k) ? ' (AI 연구)' : k === this.outAt ? ' (자료 밖)' : this.outAt >= 0 && k > this.outAt ? (n % 2 ? ' (직접 둠)' : '') : n % 2 ? ' (무적수)' : '';
+        const tag = this.ai.has(k) ? (n % 2 ? ' (AI 연구)' : ' (AI 추천)') : k === this.outAt ? ' (자료 밖)' : this.outAt >= 0 && k > this.outAt ? (n % 2 ? ' (직접 둠)' : '') : n % 2 ? ' (무적수)' : '';
         line = `${n}수째 ${n % 2 ? '흑' : '백'} ${O.label(last)}${tag} · ${this._over() ? `${n % 2 ? '흑' : '백'} 오목 완성` : `다음은 ${n % 2 ? '백' : '흑'} 차례`}`;
       }
       $('bkLine').textContent = line;
 
       let html;
       const tapHint = '<p class="bk-tip">목록에 없는 자리도 판을 눌러 둘 수 있어요. 자료 밖이면 AI가 흑 응수를 찾아요(AI 연구, 고리 표시).</p>';
+      const who = blackTurn ? '흑' : '백';
+      // AI 추천 줄 (백 차례는 항상, 흑 차례는 자료가 없을 때)
+      let rec = '';
+      if (this.suggest >= 0) {
+        const i = kids.findIndex(([p]) => p === this.suggest);
+        const where = i >= 0 ? `자료의 ${MARKS[i] || ''}` : '자료 밖';
+        rec = `<p class="bk-who">AI 추천 ${who} 자리: <b>${O.label(this.suggest)}</b> (판의 AI 표시 · ${where})</p>
+          <button class="btn small wide bk-next bk-ai" data-p="${this.suggest}">AI 추천 ${O.label(this.suggest)} 두기 ›</button>`;
+      } else if (this.thinking) {
+        rec = `<p class="bk-tip">AI가 ${who} 추천 자리를 찾는 중… (약 ${(blackTurn ? AI_TIME : WHITE_TIME) / 1000}초)</p>`;
+      }
       if (this._over()) {
         html = `<p class="bk-end">오목이 완성됐어요.${this.outAt >= 0 ? ' 자료 밖 수순은 AI 연구 결과라 확실한 무적수는 아니에요.' : ''}</p>`;
-      } else if (this.suggest >= 0) {
-        html = `<p class="bk-who">AI가 찾은 흑 자리: ${O.label(this.suggest)} (판의 AI 표시)</p>
-          <button class="btn small wide bk-next" data-p="${this.suggest}">AI 추천 ${O.label(this.suggest)} 두기 ›</button>
-          <p class="bk-tip">판을 눌러 다른 자리에 직접 둬도 돼요.</p>`;
-      } else if (this.thinking) {
-        html = `<p class="bk-end">AI가 흑 수를 찾는 중… (약 ${AI_TIME / 1000}초)</p>`;
       } else if (!kids.length) {
         if (blackTurn) {
-          html = `<p class="bk-end">${this.aiFail ? 'AI가 둘 수를 찾지 못했어요.' : '자료에 이 다음 흑 수가 없어요.'}</p>
+          html = rec || `<p class="bk-end">${this.aiFail ? 'AI가 둘 수를 찾지 못했어요.' : '자료에 이 다음 흑 수가 없어요.'}</p>
             <button class="btn small wide" id="bkAsk">AI에게 흑 수 묻기 (AI 연구)</button>`;
         } else {
-          html = `<p class="bk-end">${this.outAt >= 0 ? '자료 밖 수순이에요. 판을 눌러 백 수를 두면 AI가 흑 응수를 찾아요.' : '자료의 수순이 여기서 끝나요. 흑이 이기는 모양으로 정리된 장면이에요. 판을 눌러 백 수를 더 둬 볼 수 있어요.'}</p>`;
+          html = rec + `<p class="bk-end">${this.outAt >= 0 ? '자료 밖 수순이에요. 판을 눌러 백 수를 두면 AI가 흑 응수를 찾아요.' : '자료의 수순이 여기서 끝나요. 흑이 이기는 모양으로 정리된 장면이에요. 판을 눌러 백 수를 더 둬 볼 수 있어요.'}</p>`;
         }
+      } else if (blackTurn && kids.length === 1) {
+        // 흑 무적수가 하나면 '다음' 버튼 하나로 한 수씩 넘김
+        const [p] = kids[0];
+        html = `<p class="bk-who">흑의 무적수 자리 (판의 a)</p><button class="btn small wide bk-next" data-p="${p}">흑 무적수 ${O.label(p)} 두기 ›</button>`;
       } else {
-        if (blackTurn && kids.length === 1) {
-          // 흑 무적수가 하나면 '다음' 버튼 하나로 한 수씩 넘김
-          const [p] = kids[0];
-          html = `<p class="bk-who">흑의 무적수 자리 (판의 a)</p><button class="btn small wide bk-next" data-p="${p}">흑 무적수 ${O.label(p)} 두기 ›</button>`;
-        } else {
-          const who = blackTurn ? '흑의 무적수가 여러 개예요 (판의 글자)' : '백이 둘 수 있는 자리 (판의 글자)';
-          html = `<p class="bk-who">${who}</p><div class="bk-grid">` + kids.map(([p, k], i) =>
-            `<button class="bk-opt ${blackTurn ? 'is-b' : ''}" data-p="${p}"><b>${MARKS[i] || ''}</b>${O.label(p)}<small>${k.lines}갈래</small></button>`).join('') + '</div>';
-          if (!blackTurn) html += tapHint;
-        }
+        const head = blackTurn ? '흑의 무적수가 여러 개예요 (판의 글자)' : '백이 둘 수 있는 자리 (판의 글자 · a가 가장 많이 연구된 방어)';
+        html = (blackTurn ? '' : rec) + `<p class="bk-who">${head}</p><div class="bk-grid">` + kids.map(([p, k], i) =>
+          `<button class="bk-opt ${blackTurn ? 'is-b' : ''} ${p === this.suggest ? 'is-ai' : ''}" data-p="${p}"><b>${MARKS[i] || ''}</b>${O.label(p)}<small>${k.lines}갈래</small></button>`).join('') + '</div>';
+        if (!blackTurn) html += tapHint;
       }
       $('bkOpts').innerHTML = html;
       $('bkBack').disabled = !this.history.length;

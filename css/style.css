@@ -329,3 +329,5 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .sheet.moved .sheet-card { box-shadow: 0 10px 40px rgba(0, 0, 0, .55); }
 .rv-head-btns { display: flex; gap: 6px; }
 .bk-nav.bk-nav-top { margin: 8px 0 4px; }
+.bk-opt.is-ai { border-color: #8a5cd6; box-shadow: 0 0 0 2px #8a5cd6 inset; }
+.bk-ai { margin-bottom: 8px; }
