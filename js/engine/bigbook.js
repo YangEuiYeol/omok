@@ -178,39 +178,74 @@
   }
 
   // 보기 화면용 나무: book.js의 tree()와 같은 모양 { name, source, tree: { kids: Map(수 → 노드), lines } }
-  // 노드의 kids는 처음 볼 때 만들어서, 큰 나무도 가볍게 다룸. lines = 그 아래 갈래(끝수) 개수
-  async function viewTree(id) {
-    if (!VIEW[id]) return null;
-    await ensure(id, true);
-    const t = trees[viewFile(id)];
-    if (!t) return null;
-    if (!t.leaf) {
-      const n = t.mv.length, leaf = new Int32Array(n);
-      for (let i = n - 1; i >= 0; i--) {
-        if (t.fc[i] < 0) { leaf[i] = 1; continue; }
-        let sum = 0;
-        for (let c = t.fc[i]; c >= 0; c = t.ns[c]) sum += leaf[c];
-        leaf[i] = sum;
-      }
-      t.leaf = leaf;
+  // 자료 세 가지를 합쳐 보여 줌: 작은 책(books.js, 산월·포월) + 보기 파일(<주형>.view) + AI 정리본(<주형>.json)
+  // AI 정리본은 무적수.zip·필승정석·오목나라 등을 합쳐 흑 수를 하나로 추린 것 → 백 갈래가 가장 넓음
+  // 노드의 kids는 처음 볼 때 만들어서 큰 나무도 가볍게 다룸. lines = 그 아래 갈래 수(자료 중 가장 큰 값)
+  function leafOf(t) {
+    if (t.leaf) return t.leaf;
+    const n = t.mv.length, leaf = new Int32Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      if (t.fc[i] < 0) { leaf[i] = 1; continue; }
+      let sum = 0;
+      for (let c = t.fc[i]; c >= 0; c = t.ns[c]) sum += leaf[c];
+      leaf[i] = sum;
     }
-    const node = (list, lines) => {
-      let kids = null;
-      return {
-        lines,
-        get kids() {
-          if (!kids) {
-            kids = new Map();
-            for (let c = list; c >= 0; c = t.ns[c]) kids.set(t.mv[c], node(t.fc[c], t.leaf[c]));
-          }
-          return kids;
-        },
-      };
+    return (t.leaf = leaf);
+  }
+  // 자료 하나를 같은 모양으로: { lines, kidsMap() }
+  const arrayPart = (t, list, lines) => ({
+    lines,
+    kidsMap() {
+      const m = new Map(), leaf = leafOf(t);
+      for (let c = list; c >= 0; c = t.ns[c]) m.set(t.mv[c], arrayPart(t, t.fc[c], leaf[c]));
+      return m;
+    },
+  });
+  const mapPart = (node) => ({
+    lines: node.lines,
+    kidsMap() {
+      const m = new Map();
+      for (const [p, k] of node.kids) m.set(p, mapPart(k));
+      return m;
+    },
+  });
+  function merged(parts) {
+    let kids = null;
+    return {
+      lines: Math.max(...parts.map((x) => x.lines || 0)),
+      get kids() {
+        if (!kids) {
+          const acc = new Map();
+          for (const part of parts) for (const [p, k] of part.kidsMap()) (acc.get(p) || acc.set(p, []).get(p)).push(k);
+          kids = new Map([...acc].map(([p, ps]) => [p, merged(ps)]));
+        }
+        return kids;
+      },
     };
+  }
+  const rootPart = (t) => {
+    const leaf = leafOf(t);
     let total = 0;
-    for (let c = t.rootList; c >= 0; c = t.ns[c]) total += t.leaf[c];
-    return { ...VIEW[id], opening: id, tree: node(t.rootList, total) };
+    for (let c = t.rootList; c >= 0; c = t.ns[c]) total += leaf[c];
+    return arrayPart(t, t.rootList, total);
+  };
+
+  async function viewTree(id) {
+    const small = O.Book && O.Book.tree(id);
+    if (!AVAILABLE.includes(id)) return small || null;
+    await ensure(id);
+    if (VIEW[id]) await ensure(id, true);
+    const parts = [], src = [];
+    if (small) { parts.push(mapPart(small.tree)); src.push(small.source); }
+    if (VIEW[id] && trees[viewFile(id)]) { parts.push(rootPart(trees[viewFile(id)])); src.push(VIEW[id].source); }
+    if (trees[aiFile(id)]) { parts.push(rootPart(trees[aiFile(id)])); src.push('무적수.zip 등 AI 정리본'); }
+    if (!parts.length) return null;
+    const name = (small && small.name) || (VIEW[id] && VIEW[id].name) || '무적수';
+    return { name, source: src.join(' + '), opening: id, tree: merged(parts) };
   }
 
-  O.BigBook = { AVAILABLE, VIEW, openingOf, addTree, ensure, blackMove, viewTree, trace, orient };
+  // 무적수 보기가 있는 주형인지 (작은 책이나 큰 자료가 있음)
+  const hasView = (id) => AVAILABLE.includes(id) || !!(O.Book && O.Book.tree(id));
+
+  O.BigBook = { AVAILABLE, VIEW, openingOf, addTree, ensure, blackMove, viewTree, trace, orient, hasView };
 })(typeof self !== 'undefined' ? self : globalThis);

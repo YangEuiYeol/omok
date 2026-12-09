@@ -32,7 +32,8 @@
       const token = (this.token = (this.token || 0) + 1);
       this._stopAI();
       this.book = O.Book ? O.Book.tree(openingId) : null;
-      if (!this.book && O.BigBook && O.BigBook.VIEW[openingId]) {
+      // 큰 자료가 있는 주형은 작은 책과 합쳐서 보여 줌
+      if (O.BigBook && O.BigBook.AVAILABLE.includes(openingId)) {
         $('opBook').hidden = false;
         $('bkSrc').textContent = '무적수 자료를 불러오는 중…';
         $('bkBoard').innerHTML = '';
