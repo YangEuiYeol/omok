@@ -7,14 +7,16 @@
   const T = () => O.Threats;
 
   // 난이도: 읽는 깊이, 한 수에 볼 후보 수, 생각 시간(ms), 일부러 섞는 실수, VCF 사용 여부
-  // vcf: 내 연속 4 필승 찾기, guard: 상대 연속 4 필승 막기, vct: 4·3 연속 필승 찾기
+  // vcf: 내 연속 4 필승 찾기, guard: 상대 연속 4 필승 막기, vct: 4·3 연속 필승 찾기, vctGuard: 상대 4·3 연속 필승 막기
   const LEVELS = {
     1: { name: '입문', depth: 1, width: 8, time: 400, noise: 2500, blunder: 0.25 },
     2: { name: '초급', depth: 2, width: 10, time: 800, noise: 400, blunder: 0.05 },
     3: { name: '중급', depth: 6, width: 10, time: 1500, noise: 0, blunder: 0, vcf: true },
     // vct: 4·열린 3으로 몰아 이기기 읽기 (VCT 문제집 학습용 131문제로 맞춘 값, 검증용 풀이율 42% → 70%)
     4: { name: '고급', depth: 10, width: 12, time: 3000, noise: 0, blunder: 0, vcf: true, guard: true,
-      vct: { depth: 10, width: 12, budget: 60000, counter: 1, timeFrac: 0.6 } },
+      vct: { depth: 10, width: 12, budget: 60000, counter: 1, timeFrac: 0.6 },
+      // vctGuard: 상대 VCT 막기. budget = 상대 VCT 찾기, each = 내 후보 하나당 확인
+      vctGuard: { depth: 8, width: 10, budget: 15000, each: 4000, counter: 1, timeFrac: 0.15 } },
   };
 
   // 승률로 바꿀 때의 눈금 (점수가 이만큼 앞서면 약 73%)
@@ -123,6 +125,25 @@
       return out.sort((a, z) => z.v - a.v);
     }
 
+    // 상대 VCT 막기: 지금 상대가 둘 차례라면 VCT가 있는지 보고, 있으면 내 후보마다 둔 뒤에도 남는지 확인
+    // 남는 후보는 패배로 표시. 상대 VCT의 첫 수(급소)는 후보에 꼭 넣음
+    _guardVCT(c, moves, lost, g) {
+      const o = 3 - c, V = O.VCT;
+      const opt = { ...g, deadline: Math.min(this.deadline, Date.now() + g.time) };
+      const key = V.findVCT(this, o, opt);
+      if (key < 0) return moves;
+      const list = moves.includes(key) || this.ev.b[key] || (c === BLACK && this.isForbidden(key)) ? moves : [key, ...moves];
+      const each = { ...g, budget: g.each, deadline: opt.deadline };
+      for (const m of list) {
+        if (lost.has(m)) continue;
+        if (Date.now() > opt.deadline) break;
+        this.ev.place(m, c);
+        if (V.findVCT(this, o, each) >= 0) lost.set(m, -(WIN - 40));
+        this.ev.remove(m);
+      }
+      return list;
+    }
+
     // 상대 연속 4 필승을 막지 못하는 후보는 패배로 표시
     _guard(c, moves) {
       const o = 3 - c, lost = new Map();
@@ -173,6 +194,7 @@
       let fixed = null;
       if (cfg.guard) {
         fixed = this._guard(c, order);
+        if (cfg.vctGuard && O.VCT && !g.forced) order = this._guardVCT(c, order, fixed, { ...cfg.vctGuard, time: cfg.time * cfg.vctGuard.timeFrac });
         if (fixed.size && fixed.size < order.length) order = order.filter((m) => !fixed.has(m)).concat(order.filter((m) => fixed.has(m)));
       }
 
