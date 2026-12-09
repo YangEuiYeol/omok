@@ -2,7 +2,8 @@
 (function (root) {
   const O = root.Omok;
   const KEY = 'renju-omok-settings';
-  const DEFAULTS = { color: 1, level: 3, showRates: false, confirmTap: true };
+  // atime: 자리별 승률 분석 시간(초). 1위 자리는 고급 AI 판단으로 정함 (6초도 실측상 차이가 없어 4초 고정)
+  const DEFAULTS = { color: 1, level: 3, showRates: false, confirmTap: true, atime: 4 };
 
   function load() {
     try {

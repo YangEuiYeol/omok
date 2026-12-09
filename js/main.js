@@ -158,7 +158,7 @@
     const token = ++analysisToken;
     analyzing = true;
     render();
-    engine.request('analysis', { type: 'analyze', board: game.board, color: game.human, moves: game.moves.slice() })
+    engine.request('analysis', { type: 'analyze', board: game.board, color: game.human, moves: game.moves.slice(), time: (settings.atime || 4) * 1000 })
       .then((d) => {
         if (token !== analysisToken) return;
         analyzing = false;

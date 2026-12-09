@@ -159,18 +159,23 @@
       const cfg = LEVELS[level] || LEVELS[3];
       this.width = cfg.width;
       const g = this.genMoves(c, cfg.width + 2);
+      this.why = { kind: 'win' };
+      this.lastRoot = null;
       if (g.win >= 0) return g.win;
 
       // 중급 이상 흑은 무적수 자료에 있는 국면이면 그 수를 그대로 둠
       if (c === BLACK && level >= 3) {
         const bk = this._bookMove(g);
+        this.why = { kind: 'book', name: this.bookName };
         if (bk >= 0) return bk;
         // 큰 무적수 북(대국 수순으로 찾음): 빈 자리이고, 흑 금수가 아니고, 급한 5 막기를 무시하지 않을 때만
         if (O.BigBook && this.moves) {
           const bm = O.BigBook.blackMove(this.moves);
+          this.why = { kind: 'book', name: '무적수 자료' };
           if (bm >= 0 && !this.ev.b[bm] && !(g.forced && !g.moves.includes(bm)) && !this.isForbidden(bm)) return bm;
         }
       }
+      this.why = { kind: 'search' };
       if (!g.moves.length) return -1;
       if (g.moves.length === 1) return g.moves[0];
 
@@ -180,14 +185,14 @@
       // 내 연속 4 필승이 있으면 바로 둠
       if (cfg.vcf && !g.forced) {
         const v = T().findVCF(this, c, 14, 6000);
-        if (v >= 0) return v;
+        if (v >= 0) { this.why = { kind: 'win' }; return v; }
       }
 
       // 4와 열린 3으로 몰아 이기는 수순(VCT)이 있으면 둠. 생각 시간의 일부만 씀
       if (cfg.vct && !g.forced && O.VCT) {
         const o = cfg.vct;
         const v = O.VCT.findVCT(this, c, { ...o, deadline: Date.now() + cfg.time * (o.timeFrac || 0.5) });
-        if (v >= 0) return v;
+        if (v >= 0) { this.why = { kind: 'win' }; return v; }
       }
 
       let order = g.moves;
@@ -208,6 +213,7 @@
         if (res[0].v >= WIN / 2) break; // 이기는 수를 찾음
       }
       if (!last) return order[0];
+      this.lastRoot = last;
 
       if (exact) {
         const top = last.slice(0, 5);
@@ -281,6 +287,31 @@
         }
       }
       return out;
+    }
+
+    // 깊은 승률: 1위 자리는 고급 AI와 똑같이 고르고(시간의 75%), 나머지 자리는 남은 시간으로 매김
+    // 실측: 1위만 따라 두면 고급 AI와 26승 26패 (4초·6초 결과 같음 → 4초 사용)
+    // 고급 AI가 깊게 비교한 후보는 그 점수를 쓰고, 어떤 자리도 1위보다 높게 보이지 않게 맞춤
+    analyzeDeep(c, timeMs = 4000) {
+      const cfg = LEVELS[4], keep = cfg.time;
+      cfg.time = Math.round(timeMs * 0.75);
+      let pick;
+      try { pick = this.bestMove(c, 4); } finally { cfg.time = keep; }
+      const why = this.why || { kind: 'search' }, deep = this.lastRoot;
+      const rest = this.analyze(c, Math.max(600, Math.round(timeMs * 0.25)));
+      if (pick < 0) return rest;
+      const deepRate = new Map((deep || []).map((r) => [r.p, toWinRate(r.v)]));
+      const certain = (r) => r.rate === 0 || r.rate === 100;
+      let pickRate = why.kind === 'win' || why.kind === 'book' ? 100 : deepRate.get(pick);
+      if (pickRate == null) pickRate = (rest.find((r) => r.p === pick) || { rate: 50 }).rate;
+      const others = rest.filter((r) => r.p !== pick).map((r) => {
+        let rate = certain(r) ? r.rate : deepRate.has(r.p) ? deepRate.get(r.p) : r.rate;
+        if (rate >= pickRate && pickRate < 100) rate = Math.max(0, pickRate - 1);
+        return { ...r, rate };
+      }).sort((a, z) => z.rate - a.rate);
+      const top = { p: pick, rate: pickRate, v: 0, depth: rest[0] ? rest[0].depth : 0, pick: true };
+      if (why.kind === 'book') top.book = why.name;
+      return [top, ...others];
     }
   }
 

@@ -16,6 +16,7 @@ self.onmessage = async (e) => {
     if (time && cfg) cfg.time = time;
     try { self.postMessage({ id, type, move: search.bestMove(color, level) }); } finally { if (cfg) cfg.time = keep; }
   } else if (type === 'analyze') {
-    self.postMessage({ id, type, results: search.analyze(color) });
+    // time이 오면 깊은 승률(1위 = 고급 AI 판단)
+    self.postMessage({ id, type, results: time ? search.analyzeDeep(color, time) : search.analyze(color) });
   }
 };
