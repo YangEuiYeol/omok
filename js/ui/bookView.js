@@ -49,13 +49,15 @@
       this._reset();
     }
 
-    _reset() {
+    // empty: 처음 3수도 놓지 않고 빈 판에서 (수순 따라 놓기용)
+    _reset(empty) {
       this._stopAI();
       this.moves = [];
       this.node = this.book.tree;
       this.history = [];
       this.ai = new Set();   // AI 연구로 둔 수의 번호(0부터)
       this.outAt = -1;       // 자료를 벗어난 첫 수의 번호
+      if (empty) return;
       // 주형의 처음 3수는 자동으로 놓음
       for (let i = 0; i < 3 && this.node.kids.size; i++) this._push([...this.node.kids.keys()][0]);
       this._autoBlack();
@@ -77,17 +79,36 @@
     }
 
     // 다음 돌 두기: 자료에 있으면 자료대로, 없으면 '자료 밖'으로 두고 흑 차례면 AI에게 물음
-    _choose(p) {
+    // 주형을 열고 주어진 수순(주형 방향)을 따라 놓음. 대칭 후보가 여럿이면 자료와 가장 오래 같은 쪽
+    async openWith(openingId, candidates) {
+      await this.open(openingId);
+      if (!this.book || !candidates.length) return;
+      const depth = (ms) => { let node = this.book.tree, n = 0; for (const p of ms) { node = node.kids.get(p); if (!node) break; n++; } return n; };
+      const best = candidates.reduce((a, c) => (depth(c) > depth(a) ? c : a));
+      this._reset(true);
+      for (const p of best) {
+        if (this._over()) break;
+        this._choose(p, true);
+      }
+      this._render();
+    }
+
+    // quiet: 수순 따라 놓기 중이라 AI에게 묻지 않음
+    _choose(p, quiet) {
       if (this.moves.includes(p)) return;
       const color = this.moves.length % 2 === 0 ? O.BLACK : O.WHITE;
       const board = this._board();
       if (color === O.BLACK && O.Rules.isForbidden(board, O.xOf(p), O.yOf(p))) return;
       if (this._over()) return;
+      const suggested = this.suggest;
       this._stopAI();
       this._snapshot();
       const inBook = this.node && this.node.kids.has(p);
+      // AI가 찾아 둔 자리에 직접 두면 'AI 연구' 수로 표시
+      if (suggested === p) this.ai.add(this.moves.length);
       if (!inBook && this.outAt < 0) this.outAt = this.moves.length;
       this._push(p);
+      if (quiet) return;
       this._render();
       if (!this._over() && this.moves.length % 2 === 0 && !(this.node && this.node.kids.size)) this._askAI();
     }
@@ -106,7 +127,7 @@
       return O.Rules.isWin(b, O.xOf(m), O.yOf(m), (n - 1) % 2 ? O.WHITE : O.BLACK);
     }
 
-    // 흑 차례에 자료가 없으면 고급 AI가 길게 읽어 흑 수를 찾음
+    // 흑 차례에 자료가 없으면 고급 AI가 길게 읽어 흑 수를 찾음. 찾은 자리는 판에 'AI'로 표시만 하고 두는 건 직접
     _askAI() {
       if (!this.engine || this.thinking || this.moves.length % 2 !== 0 || this._over()) return;
       const token = (this.aiToken = (this.aiToken || 0) + 1);
@@ -118,8 +139,7 @@
           this.thinking = false;
           if (move < 0 || this.moves.includes(move)) { this.aiFail = true; this._render(); return; }
           this.aiFail = false;
-          this.ai.add(this.moves.length);
-          this._push(move);
+          this.suggest = move;
           this._render();
         })
         .catch(() => {});
@@ -130,6 +150,7 @@
       this.aiToken = (this.aiToken || 0) + 1;
       this.thinking = false;
       this.aiFail = false;
+      this.suggest = -1;
     }
 
     _back() {
@@ -147,6 +168,7 @@
       const kids = this.node ? [...this.node.kids.entries()].sort((a, z) => z[1].lines - a[1].lines) : [];
       const blackTurn = this.moves.length % 2 === 0;
       const marks = kids.map(([p], i) => ({ p, text: MARKS[i] || '' }));
+      if (this.suggest >= 0) marks.push({ p: this.suggest, text: 'AI' });
       this.size = O.MiniBoard.fitSize([...this.moves, ...kids.map(([p]) => p)]);
       $('bkBoard').innerHTML = O.MiniBoard(this.moves, this.size, { numbers: true, labels: true, markLast: this.moves.length > 3, marks, rings: this.ai });
 
@@ -156,7 +178,7 @@
       if (n <= 3) line = '주형 3수 · 다음은 백 4수';
       else {
         const k = n - 1;
-        const tag = this.ai.has(k) ? ' (AI 연구)' : k === this.outAt ? ' (자료 밖)' : this.outAt >= 0 && k > this.outAt ? '' : n % 2 ? ' (무적수)' : '';
+        const tag = this.ai.has(k) ? ' (AI 연구)' : k === this.outAt ? ' (자료 밖)' : this.outAt >= 0 && k > this.outAt ? (n % 2 ? ' (직접 둠)' : '') : n % 2 ? ' (무적수)' : '';
         line = `${n}수째 ${n % 2 ? '흑' : '백'} ${O.label(last)}${tag} · ${this._over() ? `${n % 2 ? '흑' : '백'} 오목 완성` : `다음은 ${n % 2 ? '백' : '흑'} 차례`}`;
       }
       $('bkLine').textContent = line;
@@ -165,6 +187,10 @@
       const tapHint = '<p class="bk-tip">목록에 없는 자리도 판을 눌러 둘 수 있어요. 자료 밖이면 AI가 흑 응수를 찾아요(AI 연구, 고리 표시).</p>';
       if (this._over()) {
         html = `<p class="bk-end">오목이 완성됐어요.${this.outAt >= 0 ? ' 자료 밖 수순은 AI 연구 결과라 확실한 무적수는 아니에요.' : ''}</p>`;
+      } else if (this.suggest >= 0) {
+        html = `<p class="bk-who">AI가 찾은 흑 자리: ${O.label(this.suggest)} (판의 AI 표시)</p>
+          <button class="btn small wide bk-next" data-p="${this.suggest}">AI 추천 ${O.label(this.suggest)} 두기 ›</button>
+          <p class="bk-tip">판을 눌러 다른 자리에 직접 둬도 돼요.</p>`;
       } else if (this.thinking) {
         html = `<p class="bk-end">AI가 흑 수를 찾는 중… (약 ${AI_TIME / 1000}초)</p>`;
       } else if (!kids.length) {

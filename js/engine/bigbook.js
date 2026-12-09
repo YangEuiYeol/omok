@@ -123,6 +123,18 @@
     return tp(INV[t], tree.mv[list]);
   }
 
+  // 대국 수순을 무적수 보기의 방향(주형 기준)으로 바꿈. 처음 3수가 대칭인 주형은 후보가 여럿
+  // 반환: [{ id, moves }] (주형이 아니면 빈 배열)
+  function orient(moves) {
+    const out = [];
+    if (!moves || moves.length < 3 || moves[0] !== O.CENTER) return out;
+    for (let t = 0; t < 8; t++) {
+      const id = CANON.get(`${tp(t, moves[1])},${tp(t, moves[2])}`);
+      if (id) out.push({ id, moves: moves.map((p) => tp(t, p)) });
+    }
+    return out;
+  }
+
   // 대국 수순이 무적수 자료와 몇 수까지 같은지 (복기의 '무적수 밖' 표시용)
   // 작은 책(books.js), 보기 파일, AI 파일을 모두 봄. 반환: { id, n, next } 또는 자료가 없으면 null
   //   n = 처음부터 자료와 같은 수의 개수, next = 그 다음 자리에서 자료에 있던 수들(대국 방향 좌표)
@@ -200,5 +212,5 @@
     return { ...VIEW[id], opening: id, tree: node(t.rootList, total) };
   }
 
-  O.BigBook = { AVAILABLE, VIEW, openingOf, addTree, ensure, blackMove, viewTree, trace };
+  O.BigBook = { AVAILABLE, VIEW, openingOf, addTree, ensure, blackMove, viewTree, trace, orient };
 })(typeof self !== 'undefined' ? self : globalThis);

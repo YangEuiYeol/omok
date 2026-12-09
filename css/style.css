@@ -325,3 +325,4 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 #openings .sheet-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #c9c1ad; }
 .sheet.moved { background: transparent; }
 .sheet.moved .sheet-card { box-shadow: 0 10px 40px rgba(0, 0, 0, .55); }
+.rv-head-btns { display: flex; gap: 6px; }

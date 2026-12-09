@@ -253,6 +253,7 @@
     view,
     engine,
     // 복기 중 고른 장면까지의 수를 놓고, 그 기보의 내 돌 색으로 AI와 이어서 둠 (난이도는 지금 설정)
+    onBook: (moves) => openings.openFor(moves),
     onReplay(rec, s, color) {
       newGame({ color }, { moves: rec.moves.slice(0, s), name: rec.opening ? `${rec.opening} 복기` : '복기에서 이어 두기' });
     },

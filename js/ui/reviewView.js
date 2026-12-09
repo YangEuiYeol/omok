@@ -8,7 +8,9 @@
 
   class ReviewView {
     // onReplay(기보, 장면): 이 장면부터 AI와 다시 두기
-    constructor({ view, engine, onEnter, onExit, onReplay }) {
+    // onBook(수순): 지금 장면까지의 수순으로 주형·무적수 창 열기
+    constructor({ view, engine, onEnter, onExit, onReplay, onBook }) {
+      this.onBook = onBook;
       this.view = view;
       this.analyzer = new O.Review.ReviewAnalyzer(engine);
       this.onEnter = onEnter;
@@ -36,6 +38,9 @@
         if (open) { $('records').hidden = true; this.open(open.dataset.open); }
       });
       $('rvExit').addEventListener('click', () => this.close());
+      $('rvBookBtn').addEventListener('click', () => {
+        if (this.rec && this.onBook) this.onBook(this.rec.moves.slice(0, Math.max(3, this.s)));
+      });
       // 이 장면부터 내가 고른 색(흑/백)으로 AI와 다시 두기
       const replay = (color) => {
         if (!this.rec || $('rvReplayB').disabled) return;

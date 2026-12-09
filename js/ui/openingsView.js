@@ -55,6 +55,20 @@
 
     close() { $('openings').hidden = true; }
 
+    // 복기 중인 수순(앞부분)으로 그 주형의 상세와 무적수 보기를 엶
+    openFor(moves) {
+      const cands = O.BigBook ? O.BigBook.orient(moves) : [];
+      if (!cands.length) { this.open(); return false; }
+      const id = cands[0].id;
+      this._showDetail(id, true);
+      $('openings').hidden = false;
+      this.bookView.openWith(id, cands.filter((c) => c.id === id).map((c) => c.moves)).then(() => {
+        const el = $('opBook');
+        if (!el.hidden) el.scrollIntoView({ block: 'start' });
+      });
+      return true;
+    }
+
     // 상세 화면이면 목록으로 돌아가고 true, 목록이면 false(창 닫기)
     back() {
       if ($('opDetail').hidden) return false;
@@ -67,11 +81,12 @@
       $('opListView').hidden = false;
     }
 
-    _showDetail(id) {
+    // skipBook: 무적수 보기는 부른 쪽에서 따로 엶
+    _showDetail(id, skipBook) {
       const o = O.Openings.get(id);
       if (!o) return;
       this.current = o;
-      this.bookView.open(o.id);
+      if (!skipBook) this.bookView.open(o.id);
       $('opName').textContent = `${o.name} (${o.hanja})`;
       $('opMeta').innerHTML = `${o.kind}주형 ${o.no}번 · <span class="op-eval ev-${O.Openings.evalKey(o.eval)}">${O.Openings.evalLabel(o.eval)}</span>`;
       // 실전 기보 목록 (처음엔 3수만 보여주고, 기보를 고르면 한 수씩 넘겨 볼 수 있음)
