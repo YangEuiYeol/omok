@@ -35,9 +35,10 @@
       this.canvas.width = Math.round(size * dpr);
       this.canvas.height = Math.round(size * dpr);
       this.size = size;
-      // 판 가장자리 여백을 반 칸으로 줄여 칸을 최대한 크게
-      this.cell = size / (N - 1 + 1.0);
-      this.pad = this.cell * 0.5;
+      // 가장자리 여백: 좌표 글자가 들어갈 만큼만 (가장자리 돌과 겹치지 않게)
+      const padCells = 0.95;
+      this.cell = size / (N - 1 + padCells * 2);
+      this.pad = this.cell * padCells;
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.draw();
     }
@@ -71,6 +72,9 @@
       for (const [x, y] of STARS) {
         ctx.beginPath(); ctx.arc(this.pos(x), this.pos(y), Math.max(2, cell * 0.1), 0, Math.PI * 2); ctx.fill();
       }
+
+      // 좌표: 위아래 A~P(I 없음, 기보 표기와 같음), 좌우 1~15(아래가 1)
+      this._coords();
 
       // 금수 표시
       ctx.strokeStyle = 'rgba(180,30,30,.85)';
@@ -150,6 +154,22 @@
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+    }
+
+    _coords() {
+      const { ctx, cell, size } = this;
+      const off = this.pad * 0.27;
+      ctx.fillStyle = 'rgba(70,45,15,.8)';
+      ctx.font = `600 ${Math.max(8, cell * 0.34)}px "Noto Sans KR", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < N; i++) {
+        const t = O.COLS[i], n = String(N - i), p = this.pos(i);
+        ctx.fillText(t, p, off);
+        ctx.fillText(t, p, size - off);
+        ctx.fillText(n, off, p);
+        ctx.fillText(n, size - off, p);
+      }
     }
 
     // 후보 자리마다 승률 원과 숫자, 1위 자리는 금색 테두리

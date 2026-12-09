@@ -22,4 +22,5 @@
   // 사람이 읽는 좌표 (예: H8)
   const COLS = 'ABCDEFGHJKLMNOP';
   Omok.label = (p) => COLS[p % N] + (N - ((p / N) | 0));
+  Omok.COLS = COLS;
 })(typeof self !== 'undefined' ? self : globalThis);
