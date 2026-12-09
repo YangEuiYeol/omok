@@ -6,17 +6,18 @@
   const { N } = O;
 
   // 자료가 있는 주형 (협월·항성·람월은 자료 구조가 달라 AI용으로 쓸 수 있는 수가 남지 않아 뺌)
-  // 출처: 무적수.zip, 협계_2.lib(D2), 은월4포 무적수(I9, 25수까지), 필승정석.lib(15개 주형), 오목나라 화월·포월(D4, I7)
+  // 출처: 무적수.zip, 협계_2.lib(D2), 은월4포 무적수(I9, 25수까지), 필승정석.lib(15개 주형), 오목나라 화월·포월·명월(D4, I7, I12)
   // I3·I8은 무적수.zip 자료 구조가 맞지 않아 필승정석 자료만 씀
   const AVAILABLE = ['D1', 'D2', 'D4', 'D5', 'D6', 'D7', 'D8', 'D10', 'D11', 'D12', 'I3', 'I4', 'I6', 'I7', 'I8', 'I9', 'I10', 'I12'];
   // 보기 화면 파일과 AI 파일이 다른 주형 (보기 = 그 자료의 전체 갈래, AI = 모든 자료를 합쳐 흑 수 하나로 추림)
-  // D2: 보기 협계_2 / D4: 보기 오목나라 화월
-  const AI_FILE = { D2: 'D2ai', D4: 'D4ai' };
+  // D2: 보기 협계_2 / D4·I12: 보기 오목나라
+  const AI_FILE = { D2: 'D2ai', D4: 'D4ai', I12: 'I12ai' };
   const aiFile = (id) => AI_FILE[id] || id;
   // 무적수 보기 화면에도 보여 줄 주형
   const VIEW = {
     D2: { name: '계월 무적수', source: '협계_2.lib' },
     D4: { name: '화월 무적수', source: '오목나라 화월' },
+    I12: { name: '명월 무적수', source: '오목나라 명월' },
   };
   // Worker(js/worker.js)와 화면(index.html)에서 파일 위치 기준이 다름
   const BASE = (typeof document !== 'undefined' ? 'js/' : '') + 'data/bigbook/';
