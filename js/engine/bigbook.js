@@ -5,20 +5,25 @@
   const O = root.Omok;
   const { N } = O;
 
-  // 자료가 있는 주형 (협월·항성·람월은 자료 구조가 달라 AI용으로 쓸 수 있는 수가 남지 않아 뺌)
-  // 출처: 무적수.zip, 협계_2.lib(D2), 은월4포 무적수(I9, 25수까지), 필승정석.lib(15개 주형), 오목나라 화월·포월·명월(D4, I7, I12)
-  // I3·I8은 무적수.zip 자료 구조가 맞지 않아 필승정석 자료만 씀
-  const AVAILABLE = ['D1', 'D2', 'D4', 'D5', 'D6', 'D7', 'D8', 'D10', 'D11', 'D12', 'I3', 'I4', 'I6', 'I7', 'I8', 'I9', 'I10', 'I12'];
-  // 보기 화면 파일과 AI 파일이 다른 주형 (보기 = 그 자료의 전체 갈래, AI = 모든 자료를 합쳐 흑 수 하나로 추림)
-  // D2: 보기 협계_2 / D4·I12: 보기 오목나라
-  const AI_FILE = { D2: 'D2ai', D4: 'D4ai', I12: 'I12ai' };
-  const aiFile = (id) => AI_FILE[id] || id;
-  // 무적수 보기 화면에도 보여 줄 주형
+  // 자료가 있는 주형 (협월·항성·람월은 무적수.zip 자료 구조가 달라 그 자료만 빼고 씀)
+  // 출처: 무적수.zip, 협계_2.lib(D2), 은월4포 무적수(I9, 25수까지), 필승정석.lib, 오목나라 학습 프로그램 16개
+  // 파일: <주형>.json = AI용(모든 자료를 합쳐 흑 수 하나로 추림), <주형>.view.json = 무적수 보기용(한 자료의 모든 갈래)
+  // 다시 만들기: /home/claude/book2/build_all.sh
+  const AVAILABLE = ['D1', 'D2', 'D4', 'D5', 'D6', 'D7', 'D8', 'D10', 'D11', 'D12', 'I2', 'I3', 'I4', 'I6', 'I7', 'I8', 'I9', 'I10', 'I12'];
+  // 무적수 보기 화면에 보여 줄 주형 (산월·포월은 books.js 자료로 보여 줌)
+  const ON = '오목나라 학습 프로그램';
   const VIEW = {
-    D2: { name: '계월 무적수', source: '협계_2.lib' },
-    D4: { name: '화월 무적수', source: '오목나라 화월' },
-    I12: { name: '명월 무적수', source: '오목나라 명월' },
+    D1: { name: '한성 무적수', source: ON }, D2: { name: '계월 무적수', source: '협계_2.lib' },
+    D4: { name: '화월 무적수', source: ON }, D5: { name: '잔월 무적수', source: ON },
+    D6: { name: '우월 무적수', source: ON }, D8: { name: '송월 무적수', source: ON },
+    D10: { name: '신월 무적수', source: ON }, D11: { name: '서성 무적수', source: ON },
+    I2: { name: '협월 무적수', source: ON }, I3: { name: '항성 무적수', source: ON },
+    I4: { name: '수월 무적수', source: ON }, I8: { name: '람월 무적수', source: ON },
+    I9: { name: '은월 무적수', source: ON }, I10: { name: '명성 무적수', source: ON },
+    I12: { name: '명월 무적수', source: ON },
   };
+  const aiFile = (id) => id;
+  const viewFile = (id) => id + '.view';
   // Worker(js/worker.js)와 화면(index.html)에서 파일 위치 기준이 다름
   const BASE = (typeof document !== 'undefined' ? 'js/' : '') + 'data/bigbook/';
 
@@ -81,7 +86,7 @@
   // forView: 보기 화면용 파일(주형 id 그대로), 아니면 AI용 파일
   function ensure(id, forView) {
     if (!AVAILABLE.includes(id)) return Promise.resolve();
-    const file = forView ? id : aiFile(id);
+    const file = forView ? viewFile(id) : aiFile(id);
     if (trees[file]) return Promise.resolve();
     if (!loading[file]) {
       loading[file] = fetch(`${BASE}${file}.json`).then((r) => r.json()).then(addTree)
@@ -123,7 +128,7 @@
   async function viewTree(id) {
     if (!VIEW[id]) return null;
     await ensure(id, true);
-    const t = trees[id];
+    const t = trees[viewFile(id)];
     if (!t) return null;
     if (!t.leaf) {
       const n = t.mv.length, leaf = new Int32Array(n);
