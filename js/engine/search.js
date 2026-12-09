@@ -7,12 +7,14 @@
   const T = () => O.Threats;
 
   // 난이도: 읽는 깊이, 한 수에 볼 후보 수, 생각 시간(ms), 일부러 섞는 실수, VCF 사용 여부
-  // vcf: 내 연속 4 필승 찾기, guard: 상대 연속 4 필승 막기
+  // vcf: 내 연속 4 필승 찾기, guard: 상대 연속 4 필승 막기, vct: 4·3 연속 필승 찾기
   const LEVELS = {
     1: { name: '입문', depth: 1, width: 8, time: 400, noise: 2500, blunder: 0.25 },
     2: { name: '초급', depth: 2, width: 10, time: 800, noise: 400, blunder: 0.05 },
     3: { name: '중급', depth: 6, width: 10, time: 1500, noise: 0, blunder: 0, vcf: true },
-    4: { name: '고급', depth: 10, width: 12, time: 3000, noise: 0, blunder: 0, vcf: true, guard: true },
+    // vct: 4·열린 3으로 몰아 이기기 읽기 (VCT 문제집 학습용 131문제로 맞춘 값, 검증용 풀이율 42% → 70%)
+    4: { name: '고급', depth: 10, width: 12, time: 3000, noise: 0, blunder: 0, vcf: true, guard: true,
+      vct: { depth: 10, width: 12, budget: 60000, counter: 1, timeFrac: 0.6 } },
   };
 
   // 승률로 바꿀 때의 눈금 (점수가 이만큼 앞서면 약 73%)
@@ -157,6 +159,13 @@
       // 내 연속 4 필승이 있으면 바로 둠
       if (cfg.vcf && !g.forced) {
         const v = T().findVCF(this, c, 14, 6000);
+        if (v >= 0) return v;
+      }
+
+      // 4와 열린 3으로 몰아 이기는 수순(VCT)이 있으면 둠. 생각 시간의 일부만 씀
+      if (cfg.vct && !g.forced && O.VCT) {
+        const o = cfg.vct;
+        const v = O.VCT.findVCT(this, c, { ...o, deadline: Date.now() + cfg.time * (o.timeFrac || 0.5) });
         if (v >= 0) return v;
       }
 

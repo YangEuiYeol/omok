@@ -62,7 +62,7 @@
   const ZOB = [null, [], []];
   for (let p = 0; p < N * N; p++) for (const c of [1, 2]) ZOB[c].push([rnd(), rnd() & 0x1fffff]);
 
-  O.EvalTables = { WINDOWS, CELL_WINDOWS, WINDOW_DIR };
+  O.EvalTables = { WINDOWS, CELL_WINDOWS, WINDOW_DIR, W6_IN, W6_END, CELL_W6 };
 
   function windowValue(nb, nw) {
     if (nb && nw) return 0;
