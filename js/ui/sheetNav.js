@@ -13,7 +13,7 @@
   };
 
   // ---- 창 옮기기 (register에서 draggable: true인 창) ----
-  // 위 띠를 잡고 끌면 창이 따라 움직이고, 뒤 배경이 투명해져 오목판이 보임(보기만 가능)
+  // 위 띠를 잡고 끌면 창이 따라 움직이고, 뒤 배경이 투명해져 오목판이 보이고 둘 수도 있음
   // 띠를 두 번 누르거나 창을 닫으면 제자리로
   const resetPos = (sheet) => {
     const card = sheet.querySelector('.sheet-card');

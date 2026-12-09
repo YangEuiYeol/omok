@@ -323,6 +323,8 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .sheet-grip { display: none; }
 #openings .sheet-top { touch-action: none; cursor: grab; align-items: center; }
 #openings .sheet-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #c9c1ad; }
-.sheet.moved { background: transparent; }
+/* 옮긴 창: 배경이 투명해지고, 창 밖을 누르면 뒤의 오목판·버튼이 눌림 */
+.sheet.moved { background: transparent; pointer-events: none; }
+.sheet.moved .sheet-card { pointer-events: auto; }
 .sheet.moved .sheet-card { box-shadow: 0 10px 40px rgba(0, 0, 0, .55); }
 .rv-head-btns { display: flex; gap: 6px; }
