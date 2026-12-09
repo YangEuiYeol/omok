@@ -320,3 +320,8 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .mb-ring { fill: none; stroke: #8a5cd6; stroke-width: 2.5; }
 #bkBoard { cursor: pointer; }
 .bk-tip { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.sheet-grip { display: none; }
+#openings .sheet-top { touch-action: none; cursor: grab; align-items: center; }
+#openings .sheet-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #c9c1ad; }
+.sheet.moved { background: transparent; }
+.sheet.moved .sheet-card { box-shadow: 0 10px 40px rgba(0, 0, 0, .55); }

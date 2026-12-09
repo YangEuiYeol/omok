@@ -279,7 +279,7 @@
   const openings = new O.OpeningsView({ onPlay: (o, color) => newGame({ color }, o), engine });
   O.SheetNav.init();
   // 주형 상세 화면에서 뒤로가기 → 주형 목록
-  O.SheetNav.register('openings', { back: () => openings.back() });
+  O.SheetNav.register('openings', { back: () => openings.back(), draggable: true });
   $('openingsBtn').addEventListener('click', () => openings.open());
   $('recordsBtn').addEventListener('click', () => review.openList());
   $('resultReview').addEventListener('click', () => {
