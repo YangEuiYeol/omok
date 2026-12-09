@@ -38,6 +38,13 @@
 
     get toMove() { return this.moves.length % 2 === 0 ? BLACK : WHITE; }
     get last() { return this.moves.length ? this.moves[this.moves.length - 1] : -1; }
+    // 지금 판 그대로 내 돌과 AI 돌을 바꿈
+    swapSides() {
+      this.human = O.other(this.human);
+      this.ai = O.other(this.ai);
+      this.swapped = true;
+    }
+
     isHumanTurn() { return !this.over && this.toMove === this.human; }
 
     play(p) {

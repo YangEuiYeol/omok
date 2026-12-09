@@ -60,6 +60,8 @@
     $('playBlack').classList.toggle('on', game.human === O.BLACK);
     $('playWhite').classList.toggle('on', game.human === O.WHITE);
     $('undoBtn').disabled = aiBusy || !!online || !game.canUndo();
+    $('swapBtn').disabled = !!online || game.over;
+    $('swapBtn').textContent = `이 판에서 흑백 바꾸기 (나 → ${colorName(O.other(game.human))})`;
     $('resignBtn').hidden = !online || game.over;
   }
 
@@ -216,6 +218,22 @@
       analyzing = false;
     }
     render();
+  });
+
+  // 지금 판을 그대로 두고 내 돌만 바꿈: AI가 내가 두던 색을 이어받음
+  $('swapBtn').addEventListener('click', () => {
+    if (online || game.over) return;
+    aiToken++;
+    analysisToken++;
+    engine.cancel('ai');
+    engine.cancel('analysis');
+    aiBusy = false;
+    analyzing = false;
+    game.swapSides();
+    ghost = -1;
+    rates = null;
+    if (game.toMove === game.ai) aiMove();
+    else startHumanTurn();
   });
 
   $('undoBtn').addEventListener('click', () => {
