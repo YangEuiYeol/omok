@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261210083706">
+<link rel="stylesheet" href="css/style.css?v=20261210084650">
 </head>
 <body>
 <main class="app">
@@ -171,12 +171,12 @@
       <div class="op-book" id="opBook" hidden>
         <p class="op-ref-title">무적수 보기 <span id="bkSrc"></span></p>
         <div class="op-board" id="bkBoard"></div>
-        <p class="op-moves" id="bkLine"></p>
-        <div id="bkOpts"></div>
-        <div class="bk-nav">
+        <div class="bk-nav bk-nav-top">
           <button class="btn small" id="bkBack">‹ 한 수 뒤로</button>
           <button class="btn small" id="bkReset">처음으로</button>
         </div>
+        <p class="op-moves" id="bkLine"></p>
+        <div id="bkOpts"></div>
         <p class="note">백이 둘 자리를 고르면 백 수가 먼저 놓이고, 다음 버튼으로 흑의 무적수를 한 수씩 볼 수 있어요. 중급 이상 AI는 흑일 때 이 수순을 그대로 둬요. 자료에 없는 수를 백이 두면 그때부터는 AI가 직접 읽어서 둬요. 판을 직접 눌러 자료에 없는 수를 둬 보면, AI가 흑 응수를 찾아 보라색 고리로 보여 줘요(AI 연구).</p>
       </div>
       <div class="op-ref" id="opRef" hidden>
@@ -263,35 +263,35 @@
   </div>
 </div>
 
-<script src="js/engine/board.js?v=20261210083706"></script>
-<script src="js/engine/rules.js?v=20261210083706"></script>
-<script src="js/engine/eval.js?v=20261210083706"></script>
-<script src="js/engine/evalWeights.js?v=20261210083706"></script>
-<script src="js/engine/threats.js?v=20261210083706"></script>
-<script src="js/engine/vct.js?v=20261210083706"></script>
-<script src="js/data/books.js?v=20261210083706"></script>
-<script src="js/engine/book.js?v=20261210083706"></script>
-<script src="js/engine/bigbook.js?v=20261210083706"></script>
-<script src="js/engine/search.js?v=20261210083706"></script>
-<script src="js/engineClient.js?v=20261210083706"></script>
-<script src="js/game.js?v=20261210083706"></script>
-<script src="js/ui/boardView.js?v=20261210083706"></script>
-<script src="js/ui/settings.js?v=20261210083706"></script>
-<script src="js/records.js?v=20261210083706"></script>
-<script src="js/review.js?v=20261210083706"></script>
-<script src="js/ui/reviewView.js?v=20261210083706"></script>
-<script src="js/openings.js?v=20261210083706"></script>
-<script src="js/ui/miniBoard.js?v=20261210083706"></script>
-<script src="js/data/proGames.js?v=20261210083706"></script>
-<script src="js/ui/bookView.js?v=20261210083706"></script>
-<script src="js/ui/openingsView.js?v=20261210083706"></script>
-<script src="js/online/turnClock.js?v=20261210083706"></script>
+<script src="js/engine/board.js?v=20261210084650"></script>
+<script src="js/engine/rules.js?v=20261210084650"></script>
+<script src="js/engine/eval.js?v=20261210084650"></script>
+<script src="js/engine/evalWeights.js?v=20261210084650"></script>
+<script src="js/engine/threats.js?v=20261210084650"></script>
+<script src="js/engine/vct.js?v=20261210084650"></script>
+<script src="js/data/books.js?v=20261210084650"></script>
+<script src="js/engine/book.js?v=20261210084650"></script>
+<script src="js/engine/bigbook.js?v=20261210084650"></script>
+<script src="js/engine/search.js?v=20261210084650"></script>
+<script src="js/engineClient.js?v=20261210084650"></script>
+<script src="js/game.js?v=20261210084650"></script>
+<script src="js/ui/boardView.js?v=20261210084650"></script>
+<script src="js/ui/settings.js?v=20261210084650"></script>
+<script src="js/records.js?v=20261210084650"></script>
+<script src="js/review.js?v=20261210084650"></script>
+<script src="js/ui/reviewView.js?v=20261210084650"></script>
+<script src="js/openings.js?v=20261210084650"></script>
+<script src="js/ui/miniBoard.js?v=20261210084650"></script>
+<script src="js/data/proGames.js?v=20261210084650"></script>
+<script src="js/ui/bookView.js?v=20261210084650"></script>
+<script src="js/ui/openingsView.js?v=20261210084650"></script>
+<script src="js/online/turnClock.js?v=20261210084650"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="js/online/firebaseConfig.js?v=20261210083706"></script>
-<script src="js/online/firebaseService.js?v=20261210083706"></script>
-<script src="js/ui/onlineView.js?v=20261210083706"></script>
-<script src="js/ui/sheetNav.js?v=20261210083706"></script>
-<script src="js/main.js?v=20261210083706"></script>
+<script src="js/online/firebaseConfig.js?v=20261210084650"></script>
+<script src="js/online/firebaseService.js?v=20261210084650"></script>
+<script src="js/ui/onlineView.js?v=20261210084650"></script>
+<script src="js/ui/sheetNav.js?v=20261210084650"></script>
+<script src="js/main.js?v=20261210084650"></script>
 </body>
 </html>

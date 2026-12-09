@@ -328,3 +328,4 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .sheet.moved .sheet-card { pointer-events: auto; }
 .sheet.moved .sheet-card { box-shadow: 0 10px 40px rgba(0, 0, 0, .55); }
 .rv-head-btns { display: flex; gap: 6px; }
+.bk-nav.bk-nav-top { margin: 8px 0 4px; }
