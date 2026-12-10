@@ -97,8 +97,10 @@
 
   // 대국 수순(moves)에서 흑이 둘 자료의 수 (없으면 -1). 흑 차례일 때만
   // 처음 3수가 좌우 대칭인 주형은 맞는 대칭이 둘이라, 자료가 있는 쪽을 찾을 때까지 모두 시도
+  // 수순이 달라 못 찾으면 같은 돌 배치(국면)로 다시 찾음 (bookIndex.js)
   function blackMove(moves) {
     if (!moves || moves.length % 2 !== 0 || moves.length < 4 || moves[0] !== O.CENTER) return -1;
+    const found = [];
     for (let t = 0; t < 8; t++) {
       const id = CANON.get(`${tp(t, moves[1])},${tp(t, moves[2])}`);
       if (!id) continue;
@@ -106,6 +108,12 @@
       if (!tree) return -1;
       const m = follow(tree, moves, t);
       if (m >= 0) return m;
+      found.push([tree, t]);
+    }
+    if (!O.BookIndex) return -1;
+    for (const [tree, t] of found) {
+      const q = O.BookIndex.lookup(tree, moves.map((p) => tp(t, p)));
+      if (q >= 0) return tp(INV[t], q);
     }
     return -1;
   }
