@@ -262,6 +262,7 @@
       engine.cancel('analysis');
       analyzing = false;
       $('playSide').hidden = true;
+      $('rateCard').hidden = true;
       $('reviewSide').hidden = false;
       $('thinking').hidden = true;
       $('status').textContent = '복기 중';
@@ -270,6 +271,7 @@
       reviewing = false;
       $('reviewSide').hidden = true;
       $('playSide').hidden = false;
+      $('rateCard').hidden = false;
       render();
       if (settings.showRates && game.isHumanTurn() && !aiBusy && !rates) analyze();
     },

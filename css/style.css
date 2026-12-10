@@ -331,3 +331,12 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .bk-nav.bk-nav-top { margin: 8px 0 4px; }
 .bk-opt.is-ai { border-color: #8a5cd6; box-shadow: 0 0 0 2px #8a5cd6 inset; }
 .bk-ai { margin-bottom: 8px; }
+/* 승률 카드를 판 위로 옮김: 판 폭에 맞추고 위아래 간격만 */
+.app > .rate-card { margin: 0 0 8px; padding: 8px 12px; }
+.app > .rate-card .rate-head { min-height: 0; }
+.app > .rate-card .meter { margin: 6px 0 4px; }
+.app > .rate-card .rate-line { margin: 0; font-size: 14px; }
+.app > .rate-card .legend { margin-top: 4px; font-size: 12px; }
+.app > .rate-card.off .rate-body .meter, .app > .rate-card.off .legend { display: none; }
+@media (min-width: 820px) { .app > .rate-card { margin-right: 316px; } }
+.rate-card[hidden] { display: none; }
