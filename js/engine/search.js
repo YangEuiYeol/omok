@@ -16,6 +16,8 @@
     // vct: 4·열린 3으로 몰아 이기기 읽기 (VCT 문제집 학습용 131문제로 맞춘 값, 검증용 풀이율 42% → 70%)
     4: { name: '고급', depth: 10, width: 12, time: 3000, noise: 0, blunder: 0, vcf: true, guard: true,
       vct: { depth: 10, width: 12, budget: 60000, counter: 1, timeFrac: 0.6 },
+      // quiet: 조용한 위협 수(두면 다음에 VCT가 생기는 수) 찾기·확인 (quietThreats.js)
+      quiet: { scan: 16, detectBudget: 2000, verifyBudget: 15000, maxVerify: 3, timeFrac: 0.3 },
       // vctGuard: 상대 VCT 막기. budget = 상대 VCT 찾기, each = 내 후보 하나당 확인
       vctGuard: { depth: 8, width: 10, budget: 15000, each: 4000, counter: 1, timeFrac: 0.15 } },
   };
@@ -172,6 +174,21 @@
       return list;
     }
 
+    // 조용한 위협 수 찾기 → 앞에서부터 maxVerify개를 상대 응수마다 확인
+    // 반환: { win: 모든 응수에 필승이 남는 수 또는 -1, threats: 찾은 위협 수들 }
+    _quiet(c, moves, q, time) {
+      const QT = O.QuietThreats;
+      const deadline = Math.min(this.deadline, Date.now() + time * q.timeFrac);
+      const vct = { depth: 10, width: 12, counter: 1 };
+      const threats = QT.detect(this, c, new Set(moves), { scan: q.scan, deadline, vct: { ...vct, budget: q.detectBudget } });
+      for (const m of threats.slice(0, q.maxVerify)) {
+        if (Date.now() > deadline) break;
+        const r = QT.verify(this, c, m, { replyWidth: this.width, deadline, vct: { ...vct, budget: q.verifyBudget }, stopOnFail: true });
+        if (r && r.done && r.refuted.size === r.replies.length) return { win: m, threats };
+      }
+      return { win: -1, threats };
+    }
+
     // 상대 연속 4 필승을 막지 못하는 후보는 패배로 표시
     _guard(c, moves) {
       const o = 3 - c, lost = new Map();
@@ -224,6 +241,12 @@
       }
 
       let order = g.moves;
+      // 조용한 위협 수: 상대가 어떻게 받아도 필승이 남으면 바로 둠, 아니면 후보에만 더함
+      if (cfg.quiet && !g.forced && O.QuietThreats) {
+        const q = this._quiet(c, g.moves, cfg.quiet, cfg.time);
+        if (q.win >= 0) { this.why = { kind: 'win' }; return q.win; }
+        if (q.threats.length) order = order.concat(q.threats);
+      }
       let fixed = null;
       if (cfg.guard) {
         fixed = this._guard(c, order);

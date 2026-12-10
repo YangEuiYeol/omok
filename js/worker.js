@@ -1,5 +1,5 @@
 // 백그라운드 계산 담당: 화면이 멈추지 않도록 AI 수 읽기와 승률 분석을 여기서 처리
-importScripts('engine/board.js', 'engine/rules.js', 'engine/eval.js', 'engine/evalWeights.js', 'engine/threats.js', 'engine/vct.js', 'engine/ttable.js', 'data/books.js', 'engine/book.js', 'engine/bookIndex.js', 'engine/bigbook.js', 'engine/search.js');
+importScripts('engine/board.js', 'engine/rules.js', 'engine/eval.js', 'engine/evalWeights.js', 'engine/threats.js', 'engine/vct.js', 'engine/quietThreats.js', 'engine/ttable.js', 'data/books.js', 'engine/book.js', 'engine/bookIndex.js', 'engine/bigbook.js', 'engine/search.js');
 
 self.onmessage = async (e) => {
   const { id, type, board, color, level, moves, time } = e.data;
