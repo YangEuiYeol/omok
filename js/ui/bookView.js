@@ -142,15 +142,20 @@
     _askAI() {
       if (!this.engine || this.thinking || this._over()) return;
       const color = this.moves.length % 2 === 0 ? O.BLACK : O.WHITE;
+      // 같은 국면에서 이미 고른 AI 추천(대국 승률 포함)이 있으면 그대로 보여 줌
+      const board = this._board();
+      const known = O.AIMemo ? O.AIMemo.get(board) : -1;
+      if (known >= 0) { this.aiFail = false; this.suggest = known; this._render(); return; }
       const token = (this.aiToken = (this.aiToken || 0) + 1);
       this.thinking = true;
       this._render();
-      this.engine.request('research', { type: 'move', board: this._board(), color, level: 4, moves: this.moves.slice(), time: color === O.BLACK ? AI_TIME : WHITE_TIME })
+      this.engine.request('research', { type: 'move', board, color, level: 4, moves: this.moves.slice(), time: color === O.BLACK ? AI_TIME : WHITE_TIME })
         .then(({ move }) => {
           if (token !== this.aiToken) return;
           this.thinking = false;
           if (move < 0 || this.moves.includes(move)) { this.aiFail = true; this._render(); return; }
           this.aiFail = false;
+          if (O.AIMemo) O.AIMemo.put(board, move);
           this.suggest = move;
           this._render();
         })

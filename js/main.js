@@ -154,15 +154,31 @@
     if (settings.showRates && !online) analyze();
   }
 
+  // 무적수 자료 안/밖 표시 (자리별 승률이 켜져 있을 때만)
+  let bookToken = 0;
+  function updateBookStatus() {
+    const el = $('rateBook');
+    const token = ++bookToken;
+    if (!settings.showRates || online || !O.BookStatus) { el.hidden = true; return; }
+    O.BookStatus.check(game.moves.slice()).then((st) => {
+      if (token !== bookToken) return;
+      el.hidden = !st;
+      if (!st) return;
+      el.textContent = st.text;
+      el.classList.toggle('out', !st.inBook);
+    }).catch(() => { el.hidden = true; });
+  }
+
   function analyze() {
     const token = ++analysisToken;
+    updateBookStatus();
     analyzing = true;
     render();
     engine.request('analysis', { type: 'analyze', board: game.board, color: game.human, moves: game.moves.slice(), time: (settings.atime || 4) * 1000 })
       .then((d) => {
         if (token !== analysisToken) return;
         analyzing = false;
-        rates = d.results;
+        rates = O.AIMemo ? O.AIMemo.align(game.board, d.results) : d.results;
         render();
       })
       .catch(() => {});
@@ -198,6 +214,8 @@
     engine.cancel('analysis');
     aiBusy = false;
     analyzing = false;
+    bookToken++;
+    $('rateBook').hidden = true;
     game.reset(settings.color, settings.level);
     if (opening) game.loadMoves(opening.moves, opening.name);
     ghost = -1;
@@ -216,6 +234,8 @@
     } else {
       engine.cancel('analysis');
       analyzing = false;
+      bookToken++;
+      $('rateBook').hidden = true;
     }
     render();
   });

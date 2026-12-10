@@ -340,3 +340,7 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .app > .rate-card.off .rate-body .meter, .app > .rate-card.off .legend { display: none; }
 @media (min-width: 820px) { .app > .rate-card { margin-right: 316px; } }
 .rate-card[hidden] { display: none; }
+
+/* 자리별 승률 카드: 무적수 자료 안/밖 */
+.rate-book { margin: 4px 0 0; font-size: 13px; color: #7fd49b; }
+.rate-book.out { color: #f0b35a; }
