@@ -48,9 +48,23 @@
       $('opIndirect').innerHTML = O.Openings.LIST.filter((o) => o.kind === '간접').map(item).join('');
     }
 
+    // 실전 기보 자료는 주형 목록을 처음 열 때 불러옴 (못 불러와도 목록·무적수 보기는 그대로 씀)
+    _loadGames() {
+      if (!this._gamesReady) {
+        this._gamesReady = (O.ProGames ? Promise.resolve() : O.loadScript('js/data/proGames.js'))
+          .then(() => {
+            this._renderList();
+            // 불러오는 사이에 상세 화면을 열었으면 실전 기보 목록을 채움
+            if (this.current && !$('opDetail').hidden && this.ref === null) this._showGames();
+          }, () => {});
+      }
+      return this._gamesReady;
+    }
+
     open() {
       this._showList();
       $('openings').hidden = false;
+      this._loadGames();
     }
 
     close() { $('openings').hidden = true; }
@@ -60,6 +74,7 @@
       const cands = O.BigBook ? O.BigBook.orient(moves) : [];
       if (!cands.length) { this.open(); return false; }
       const id = cands[0].id;
+      this._loadGames();
       this._showDetail(id, true);
       $('openings').hidden = false;
       this.bookView.openWith(id, cands.filter((c) => c.id === id).map((c) => c.moves)).then(() => {
@@ -90,6 +105,15 @@
       $('opName').textContent = `${o.name} (${o.hanja})`;
       $('opMeta').innerHTML = `${o.kind}주형 ${o.no}번 · <span class="op-eval ev-${O.Openings.evalKey(o.eval)}">${O.Openings.evalLabel(o.eval)}</span>`;
       // 실전 기보 목록 (처음엔 3수만 보여주고, 기보를 고르면 한 수씩 넘겨 볼 수 있음)
+      this._showGames();
+      this._setStep(3);
+      $('opListView').hidden = true;
+      $('opDetail').hidden = false;
+      $('openings').querySelector('.op-card').scrollTop = 0;
+    }
+
+    _showGames() {
+      const o = this.current;
       this.ref = null;
       this.sel = -1;
       this.filter = 'all';
@@ -103,10 +127,6 @@
         $('opProSum').textContent = `${gs.length}판 · 흑 ${cnt(1)}승 · 백 ${cnt(2)}승 · 무 ${cnt(0)}`;
         this._renderGames();
       }
-      this._setStep(3);
-      $('opListView').hidden = true;
-      $('opDetail').hidden = false;
-      $('openings').querySelector('.op-card').scrollTop = 0;
     }
 
     // 주형별 실전 기보 (수순 문자열은 처음 쓸 때 칸 번호 배열로 바꿔 둠)

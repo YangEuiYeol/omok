@@ -5,6 +5,7 @@
   const WIN = O.WIN_SCORE;
   const INF = WIN * 2;
   const T = () => O.Threats;
+  const TT_EXACT = 1, TT_LOWER = 2, TT_UPPER = 3;
 
   // 난이도: 읽는 깊이, 한 수에 볼 후보 수, 생각 시간(ms), 일부러 섞는 실수, VCF 사용 여부
   // vcf: 내 연속 4 필승 찾기, guard: 상대 연속 4 필승 막기, vct: 4·3 연속 필승 찾기, vctGuard: 상대 4·3 연속 필승 막기
@@ -30,6 +31,9 @@
       this.aborted = false;
       this.nodes = 0;
       this.forbidCache = new Map();
+      // 같은 국면 기억표 (ttable.js가 없거나 useTT=false면 쓰지 않음)
+      this.tt = O.TTable && Search.useTT ? O.TTable.shared() : null;
+      if (this.tt) this.tt.newSearch();
     }
 
     _isExactFive(p) {
@@ -88,21 +92,45 @@
       if ((++this.nodes & 511) === 0 && Date.now() > this.deadline) this.aborted = true;
       if (this.aborted) return 0;
       if (depth <= 0) return this._leafScore(c, ply);
-      const ev = this.ev;
+      const ev = this.ev, tt = this.tt;
+
+      // 같은 국면을 이만큼 이상 깊게 읽은 기록이 있으면 그대로 씀
+      let ttMove = -1;
+      const alpha0 = alpha;
+      if (tt) {
+        const e = tt.probe(ev, c, ply, WIN);
+        if (e) {
+          ttMove = e.move;
+          if (e.depth >= depth) {
+            if (e.flag === TT_EXACT) return e.v;
+            if (e.flag === TT_LOWER && e.v >= beta) return e.v;
+            if (e.flag === TT_UPPER && e.v <= alpha) return e.v;
+          }
+        }
+      }
+
       const g = this.genMoves(c, this.width);
       if (g.win >= 0) return WIN - ply;
       if (!g.moves.length) return ev.stones >= N * N ? 0 : -(WIN - ply);
 
-      let best = -INF;
-      for (const m of g.moves) {
+      // 기록된 가장 좋은 수를 먼저 읽음 (후보 안에 있을 때만)
+      let moves = g.moves;
+      if (ttMove >= 0 && moves[0] !== ttMove) {
+        const k = moves.indexOf(ttMove);
+        if (k > 0) { moves = moves.slice(); moves.splice(k, 1); moves.unshift(ttMove); }
+      }
+
+      let best = -INF, bestMove = -1;
+      for (const m of moves) {
         ev.place(m, c);
         const v = -this.negamax(3 - c, depth - 1, -beta, -alpha, ply + 1);
         ev.remove(m);
         if (this.aborted) return 0;
-        if (v > best) best = v;
+        if (v > best) { best = v; bestMove = m; }
         if (v > alpha) alpha = v;
         if (alpha >= beta) break;
       }
+      if (tt) tt.store(ev, c, ply, WIN, depth, best, best <= alpha0 ? TT_UPPER : best >= beta ? TT_LOWER : TT_EXACT, bestMove);
       return best;
     }
 
@@ -326,6 +354,7 @@
     return Math.min(99, Math.max(1, Math.round(r)));
   }
 
+  Search.useTT = true;
   O.Search = Search;
   O.LEVELS = LEVELS;
 })(typeof self !== 'undefined' ? self : globalThis);
