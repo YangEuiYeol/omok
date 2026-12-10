@@ -19,7 +19,7 @@
       // 판을 직접 누르면 그 자리에 다음 돌을 둠 (자료 밖이면 AI 연구로 이어감)
       $('bkBoard').addEventListener('click', (e) => {
         const svg = $('bkBoard').querySelector('svg');
-        if (!svg || !this.book || this.thinking) return;
+        if (!svg || !this.book) return; // AI가 생각 중이어도 바로 둘 수 있음 (그 생각은 멈춤)
         const p = O.MiniBoard.pointAt(svg, this.size, e.clientX, e.clientY);
         if (p >= 0) this._choose(p);
       });
@@ -207,7 +207,7 @@
         rec = `<p class="bk-who">AI 추천 ${who} 자리: <b>${O.label(this.suggest)}</b> (판의 AI 표시 · ${where})</p>
           <button class="btn small wide bk-next bk-ai" data-p="${this.suggest}">AI 추천 ${O.label(this.suggest)} 두기 ›</button>`;
       } else if (this.thinking) {
-        rec = `<p class="bk-tip">AI가 ${who} 추천 자리를 찾는 중… (약 ${(blackTurn ? AI_TIME : WHITE_TIME) / 1000}초)</p>`;
+        rec = `<p class="bk-tip">AI가 ${who} 추천 자리를 찾는 중… (약 ${(blackTurn ? AI_TIME : WHITE_TIME) / 1000}초) · 기다리지 않고 판을 눌러 바로 둬도 돼요.</p>`;
       }
       if (this._over()) {
         html = `<p class="bk-end">오목이 완성됐어요.${this.outAt >= 0 ? ' 자료 밖 수순은 AI 연구 결과라 확실한 무적수는 아니에요.' : ''}</p>`;
