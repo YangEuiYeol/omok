@@ -19,7 +19,9 @@
       // quiet: 조용한 위협 수(두면 다음에 VCT가 생기는 수) 찾기·확인 (quietThreats.js)
       quiet: { scan: 16, detectBudget: 2000, verifyBudget: 15000, maxVerify: 3, timeFrac: 0.3 },
       // vctGuard: 상대 VCT 막기. budget = 상대 VCT 찾기, each = 내 후보 하나당 확인
-      vctGuard: { depth: 8, width: 10, budget: 15000, each: 4000, counter: 1, timeFrac: 0.15 } },
+      vctGuard: { depth: 8, width: 10, budget: 15000, each: 4000, counter: 1, timeFrac: 0.15 },
+      // vctPost: 상대 VCT가 있는 국면에서, 고른 수를 둔 뒤 상대 VCT가 남는지 더 깊게 확인 (check개까지, 생각 시간의 timeFrac을 남겨 씀)
+      vctPost: { depth: 10, width: 12, budget: 60000, counter: 1, check: 4, timeFrac: 0.3 } },
   };
 
   // 승률로 바꿀 때의 눈금 (점수가 이만큼 앞서면 약 73%)
@@ -161,6 +163,7 @@
       const o = 3 - c, V = O.VCT;
       const opt = { ...g, deadline: Math.min(this.deadline, Date.now() + g.time) };
       const key = V.findVCT(this, o, opt);
+      this.oppVCT = key >= 0;
       if (key < 0) return moves;
       const list = moves.includes(key) || this.ev.b[key] || (c === BLACK && this.isForbidden(key)) ? moves : [key, ...moves];
       const each = { ...g, budget: g.each, deadline: opt.deadline };
@@ -187,6 +190,16 @@
         if (r && r.done && r.refuted.size === r.replies.length) return { win: m, threats };
       }
       return { win: -1, threats };
+    }
+
+    // 내가 m을 둔 뒤 상대에게 VCF·VCT가 있는지 (m이 4를 만들면 false: 상대가 먼저 막아야 함)
+    _oppVCTAfter(c, m, opt) {
+      const o = 3 - c;
+      this.ev.place(m, c);
+      let lost = false;
+      if (!(this.ev.fourWins[c] > 0)) lost = T().findVCF(this, o, 14, 4000) >= 0 || O.VCT.findVCT(this, o, opt) >= 0;
+      this.ev.remove(m);
+      return lost;
     }
 
     // 상대 연속 4 필승을 막지 못하는 후보는 패배로 표시
@@ -248,6 +261,7 @@
         if (q.threats.length) order = order.concat(q.threats);
       }
       let fixed = null;
+      this.oppVCT = false;
       if (cfg.guard) {
         fixed = this._guard(c, order);
         if (cfg.vctGuard && O.VCT && !g.forced) order = this._guardVCT(c, order, fixed, { ...cfg.vctGuard, time: cfg.time * cfg.vctGuard.timeFrac });
@@ -256,6 +270,10 @@
 
       const exact = cfg.noise > 0;
       let last = null;
+      // 상대 VCT가 있으면 마지막 확인에 쓸 시간을 남겨 둠
+      const post = cfg.vctPost && this.oppVCT && !exact ? cfg.vctPost : null;
+      const endAll = this.deadline;
+      if (post) this.deadline = Math.max(Date.now() + 200, endAll - cfg.time * post.timeFrac);
       for (let d = 1; d <= cfg.depth; d++) {
         const res = this._rootScores(c, order, d, exact, fixed);
         if (!res) break;
@@ -263,8 +281,25 @@
         order = res.map((r) => r.p);
         if (res[0].v >= WIN / 2) break; // 이기는 수를 찾음
       }
+      this.deadline = endAll;
+      this.aborted = false;
       if (!last) return order[0];
       this.lastRoot = last;
+
+      // 고른 수 뒤에 상대 VCT가 남으면 패배로 보고 다음 후보를 봄 (내가 4를 만드는 수는 확인하지 않고 넘김)
+      if (post && last[0].v < WIN / 2) {
+        const pool = last.filter((r) => r.v > -WIN / 2).slice(0, post.check);
+        for (const r of pool) {
+          if (Date.now() > endAll) break;
+          if (!this._oppVCTAfter(c, r.p, { ...post, deadline: endAll })) {
+            if (r !== last[0]) this.lastRoot = [r, ...last.filter((x) => x !== r)];
+            return r.p;
+          }
+          r.v = -(WIN - 40);
+        }
+        this.lastRoot = last.slice().sort((a, z) => z.v - a.v);
+        return this.lastRoot[0].p;
+      }
 
       if (exact) {
         const top = last.slice(0, 5);
