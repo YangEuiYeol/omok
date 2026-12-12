@@ -17,6 +17,7 @@
     const rec = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       date: Date.now(),
+      friend: !!game.friend, // 친구와 이 화면에서 둔 판 (흑백 모두 사람)
       human: game.human, // 마지막에 내가 둔 색 (흑백을 바꿨으면 바꾼 뒤의 색)
       swaps: (game.swaps || []).slice(), // 흑백을 바꾼 시점들
       level: game.level,
@@ -54,6 +55,7 @@
 
   // i번째 수를 내가 뒀는지
   function isMine(rec, i) {
+    if (rec.friend) return true; // 친구 대전은 두 사람 수 모두 복기
     return (i % 2 === 0 ? O.BLACK : O.WHITE) === humanAt(rec, i);
   }
 
@@ -65,7 +67,14 @@
 
   function resultText(rec) {
     if (!rec.winner) return '무승부';
+    if (rec.friend) return rec.winner === O.BLACK ? '흑승' : '백승';
     return rec.winner === rec.human ? '승' : '패';
+  }
+
+  // 목록·복기에 쓰는 대국 설명 (난이도 · 내 색, 친구 대전이면 '친구 대전')
+  function metaText(rec) {
+    if (rec.friend) return '친구 대전';
+    return `${(O.LEVELS[rec.level] || O.LEVELS[4]).name} · 나 ${colorText(rec)}`;
   }
 
   function dateText(ms) {
@@ -74,5 +83,5 @@
     return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  O.Records = { saveGame, list, get, update, remove, resultText, dateText, humanAt, isMine, colorText };
+  O.Records = { saveGame, list, get, update, remove, resultText, dateText, humanAt, isMine, colorText, metaText };
 })(self);

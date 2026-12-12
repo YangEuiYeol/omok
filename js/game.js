@@ -6,7 +6,8 @@
   class Game {
     constructor() { this.reset(BLACK, 3); }
 
-    reset(humanColor, level) {
+    // friend: 친구와 이 화면에서 대전 (AI 없이 흑백을 번갈아 둠. human은 늘 지금 둘 차례인 색)
+    reset(humanColor, level, friend = false) {
       this.board = O.createBoard();
       this.moves = [];
       this.human = humanColor;
@@ -22,12 +23,21 @@
       this.timedOut = 0; // 온라인 대전에서 시간패한 쪽 색
       this.swaps = []; // 흑백을 바꾼 시점(그때까지 놓인 수 개수). 기보에 저장해 수마다 누가 뒀는지 알 수 있게 함
       this.undoFloor = 0; // 무르기로 넘어갈 수 없는 수 개수 (흑백을 바꾼 시점)
+      this.friend = friend;
+      if (friend) this._syncFriend();
+    }
+
+    // 친구 대전: 지금 둘 차례인 색을 '나'로 맞춤 (판 표시·금수·승률이 그 색 기준이 되도록)
+    _syncFriend() {
+      this.human = this.toMove;
+      this.ai = O.other(this.human);
     }
 
     // 주형 등 정해진 수순으로 시작
     loadMoves(moves, openingName) {
       for (const p of moves) this.play(p);
       this.base = this.moves.length;
+      if (this.friend) this._syncFriend();
       this.opening = openingName || null;
     }
 
@@ -36,6 +46,7 @@
 
     // 시작 수(또는 흑백을 바꾼 뒤) 이후에 내가 둔 수가 있어야 무를 수 있음
     canUndo() {
+      if (this.friend) return this.moves.length > Math.max(this.base, 1);
       for (let i = Math.max(this._floor(), 1); i < this.moves.length; i++)
         if ((i % 2 === 0 ? BLACK : WHITE) === this.human) return true;
       return false;
@@ -55,7 +66,7 @@
       this.undoFloor = this.swaps.length ? this.swaps[this.swaps.length - 1] : 0;
     }
 
-    isHumanTurn() { return !this.over && this.toMove === this.human; }
+    isHumanTurn() { return !this.over && (this.friend || this.toMove === this.human); }
 
     play(p) {
       if (this.over) return { ok: false, reason: '대국이 끝났어요' };
@@ -72,12 +83,22 @@
       } else if (this.moves.length >= N * N) {
         this.over = true;
       }
+      if (this.friend && !this.over) this._syncFriend();
       return { ok: true };
     }
 
     // 내 차례로 돌아갈 때까지 되돌리기 (보통 AI 수 + 내 수)
     undo() {
       if (!this.canUndo()) return false;
+      if (this.friend) {
+        // 친구 대전은 한 수씩 무름
+        this.board[this.moves.pop()] = 0;
+        this.over = false;
+        this.winner = 0;
+        this.winLine = null;
+        this._syncFriend();
+        return true;
+      }
       do {
         this.board[this.moves.pop()] = 0;
       } while (this.moves.length > this._floor() && this.toMove !== this.human);

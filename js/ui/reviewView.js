@@ -92,7 +92,7 @@
           <button class="rec-open" data-open="${r.id}">
             <b class="res res-${res === '승' ? 'win' : res === '패' ? 'lose' : 'draw'}">${res}</b>
             <span><strong>${O.Records.dateText(r.date)}</strong>
-            <small>${r.opening ? r.opening + ' · ' : ''}${(O.LEVELS[r.level] || O.LEVELS[4]).name} · 나 ${O.Records.colorText(r)} · ${r.moves.length}수${r.analysis ? ' · 분석 완료' : ''}</small></span>
+            <small>${r.opening ? r.opening + ' · ' : ''}${O.Records.metaText(r)} · ${r.moves.length}수${r.analysis ? ' · 분석 완료' : ''}</small></span>
           </button>
           <button class="rec-del" data-del="${r.id}">삭제</button>
         </li>`;
@@ -109,8 +109,8 @@
       this.done = !!rec.analysis;
       this.total = rec.moves.filter((_, i) => O.Records.isMine(rec, i) && i >= Math.max(1, rec.base || 0)).length;
       const res = O.Records.resultText(rec);
-      $('rvTitle').textContent = res === '승' ? '이긴 판 복기' : res === '패' ? '진 판 복기' : '무승부 복기';
-      $('rvMeta').textContent = `${O.Records.dateText(rec.date)} · ${rec.opening ? rec.opening + ' · ' : ''}${(O.LEVELS[rec.level] || O.LEVELS[4]).name} · 나 ${O.Records.colorText(rec)}`;
+      $('rvTitle').textContent = rec.friend ? `친구 대전 복기 · ${res}` : res === '승' ? '이긴 판 복기' : res === '패' ? '진 판 복기' : '무승부 복기';
+      $('rvMeta').textContent = `${O.Records.dateText(rec.date)} · ${rec.opening ? rec.opening + ' · ' : ''}${O.Records.metaText(rec)}`;
       $('rvSlider').max = rec.moves.length;
       this.onEnter();
       // 첫 화면: 분석이 있으면 가장 큰 실수 직전, 없으면 처음부터

@@ -22,7 +22,11 @@
       this.state = { board: O.createBoard(), last: -1, ghost: -1, rates: null, forbidden: [], winLine: null, numbers: null, played: -1 };
       this.ro = new ResizeObserver(() => this.resize());
       this.ro.observe(canvas);
-      canvas.addEventListener('pointerup', (e) => this._handleTap(e));
+      // 두 손가락 확대·끌어 옮기기, 탭은 확대를 되돌린 판 좌표로 받음 (boardZoom.js)
+      this.zoom = O.BoardZoom
+        ? new O.BoardZoom(canvas, { onChange: () => this.draw(), onTap: (x, y) => this._tapAt(x, y), resetBtn: document.getElementById('zoomReset') })
+        : null;
+      if (!this.zoom) canvas.addEventListener('pointerup', (e) => { const r = canvas.getBoundingClientRect(); this._tapAt(e.clientX - r.left, e.clientY - r.top); });
       this.resize();
     }
 
@@ -39,16 +43,16 @@
       const padCells = 0.95;
       this.cell = size / (N - 1 + padCells * 2);
       this.pad = this.cell * padCells;
-      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.dpr = dpr;
       this.draw();
     }
 
     pos(i) { return this.pad + i * this.cell; }
 
-    _handleTap(e) {
-      const r = this.canvas.getBoundingClientRect();
-      const x = Math.round((e.clientX - r.left - this.pad) / this.cell);
-      const y = Math.round((e.clientY - r.top - this.pad) / this.cell);
+    // (px, py): 확대 전 판 기준 CSS 좌표
+    _tapAt(px, py) {
+      const x = Math.round((px - this.pad) / this.cell);
+      const y = Math.round((py - this.pad) / this.cell);
       if (O.inside(x, y)) this.onTap(O.idx(x, y));
     }
 
@@ -56,7 +60,12 @@
       const { ctx, cell, size } = this;
       if (!size) return;
       const s = this.state;
+      const dpr = this.dpr || 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, size, size);
+      // 확대 중이면 판 전체를 배율·위치만큼 옮겨 그림
+      const z = this.zoom ? this.zoom : { z: 1, ox: 0, oy: 0 };
+      ctx.setTransform(dpr * z.z, 0, 0, dpr * z.z, dpr * z.ox, dpr * z.oy);
 
       // 격자와 화점
       ctx.strokeStyle = 'rgba(48,30,10,.78)';

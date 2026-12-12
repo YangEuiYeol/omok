@@ -3,7 +3,8 @@
   const O = root.Omok;
   const KEY = 'renju-omok-settings';
   // atime: 자리별 승률 분석 시간(초). 1위 자리는 고급 AI 판단으로 정함 (6초도 실측상 차이가 없어 4초 고정)
-  const DEFAULTS = { color: 1, level: 3, showRates: false, confirmTap: true, atime: 4 };
+  // opponent: 1 = AI, 2 = 친구(이 화면에서 번갈아 둠)
+  const DEFAULTS = { color: 1, level: 3, opponent: 1, showRates: false, confirmTap: true, atime: 4 };
 
   function load() {
     try {
@@ -31,6 +32,10 @@
         for (const b of seg.querySelectorAll('button'))
           b.setAttribute('aria-pressed', String(Number(b.dataset.value) === draft[name]));
       }
+      // 친구 대전이면 내 돌·난이도는 쓰지 않으니 숨김
+      const friend = draft.opponent === 2;
+      for (const f of form.querySelectorAll('[data-ai-only]')) f.hidden = friend;
+      document.getElementById('friendNote').hidden = !friend;
     }
 
     form.addEventListener('click', (e) => {
@@ -43,7 +48,7 @@
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       sheet.hidden = true;
-      onStart({ color: draft.color, level: draft.level, confirmTap: confirmTap.checked });
+      onStart({ color: draft.color, level: draft.level, opponent: draft.opponent, confirmTap: confirmTap.checked });
     });
 
     document.getElementById('setupCancel').addEventListener('click', () => { sheet.hidden = true; });
@@ -52,6 +57,7 @@
       open() {
         draft.color = settings.color;
         draft.level = settings.level;
+        draft.opponent = settings.opponent || 1;
         confirmTap.checked = settings.confirmTap;
         paint();
         sheet.hidden = false;

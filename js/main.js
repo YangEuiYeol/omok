@@ -21,6 +21,9 @@
   let online = null; // 온라인 대국 중이면 { gid, oppId, oppName }
 
   const colorName = (c) => (c === O.BLACK ? '흑' : '백');
+  // 자리별 승률 켜짐 여부: 친구 대전은 따로 저장 (기본 꺼짐)
+  const RATE_KEY = () => (game.friend && !online ? 'friendRates' : 'showRates');
+  const ratesOn = () => !!settings[RATE_KEY()];
 
   function flash(text) {
     $('info').textContent = text;
@@ -32,6 +35,7 @@
   function render() {
     if (reviewing) return;
     const humanTurn = game.isHumanTurn() && !aiBusy && !online;
+    const friend = game.friend && !online;
     view.set({
       numbers: null,
       played: -1,
@@ -39,13 +43,14 @@
       last: game.last,
       ghost,
       ghostColor: game.human,
-      rates: settings.showRates && humanTurn ? rates : null,
+      rates: ratesOn() && humanTurn ? rates : null,
       forbidden: humanTurn && game.human === O.BLACK ? forbidden : [],
       winLine: game.winLine,
     });
 
     let status;
     if (online) status = onlineStatus();
+    else if (friend) status = game.over ? (game.winner ? `${colorName(game.winner)} 승리!` : '무승부') : `${colorName(game.toMove)} 차례` + (game.moves.length === 0 ? ' · 가운데에 첫 수' : '');
     else if (game.over) status = game.winner ? (game.winner === game.human ? '승리했어요!' : 'AI가 이겼어요') : '무승부';
     else if (aiBusy) status = `AI(${colorName(game.ai)}) 차례`;
     else status = `내 차례 · ${colorName(game.human)}` + (game.moves.length === 0 ? ' · 가운데에 첫 수' : '');
@@ -53,7 +58,7 @@
     $('thinking').hidden = !aiBusy;
 
     if (!$('info').classList.contains('warn'))
-      $('info').textContent = online ? `온라인 대전 · 상대 ${online.oppName} · 나 ${colorName(game.human)} · ${game.moves.length}수` : (game.opening ? `${game.opening} · ` : '') + `${O.LEVELS[game.level].name} · 나 ${colorName(game.human)} · ${game.moves.length}수` +
+      $('info').textContent = online ? `온라인 대전 · 상대 ${online.oppName} · 나 ${colorName(game.human)} · ${game.moves.length}수` : friend ? `${game.opening ? game.opening + ' · ' : ''}친구 대전 · ${game.moves.length}수` + (settings.confirmTap ? ' · 두 번 탭해서 두기' : '') : (game.opening ? `${game.opening} · ` : '') + `${O.LEVELS[game.level].name} · 나 ${colorName(game.human)} · ${game.moves.length}수` +
         (settings.confirmTap ? ' · 두 번 탭해서 두기' : '');
 
     renderRateCard(humanTurn);
@@ -61,12 +66,13 @@
     $('playWhite').classList.toggle('on', game.human === O.WHITE);
     $('undoBtn').disabled = aiBusy || !!online || !game.canUndo();
     $('swapBtn').disabled = !!online || game.over;
+    $('swapBtn').hidden = friend;
     $('swapBtn').textContent = `이 판에서 흑백 바꾸기 (나 → ${colorName(O.other(game.human))})`;
     $('resignBtn').hidden = !online || game.over;
   }
 
   function renderRateCard(humanTurn) {
-    const on = settings.showRates;
+    const on = ratesOn();
     const sw = $('rateToggle');
     sw.setAttribute('aria-checked', String(on));
     sw.querySelector('.switch-text').textContent = on ? '켜짐' : '꺼짐';
@@ -84,7 +90,7 @@
       pct = best.rate;
       line = best.book
         ? `무적수 ${O.label(best.p)} · ${best.book} 자료에 있는 수예요`
-        : `최선 ${O.label(best.p)} · 내 승률 약 ${best.rate}%` + (best.rate >= 100 ? ' (이기는 수)' : best.rate <= 0 ? ' (막기 어려움)' : '');
+        : `최선 ${O.label(best.p)} · ${game.friend && !online ? colorName(game.toMove) : '내'} 승률 약 ${best.rate}%` + (best.rate >= 100 ? ' (이기는 수)' : best.rate <= 0 ? ' (막기 어려움)' : '');
     }
     $('rateLine').textContent = line;
     fill.style.width = pct + '%';
@@ -151,7 +157,7 @@
     forbidden = game.human === O.BLACK ? game.forbiddenPoints() : [];
     rates = null;
     render();
-    if (settings.showRates && !online) analyze();
+    if (ratesOn() && !online) analyze();
   }
 
   // 무적수 자료 안/밖 표시 (자리별 승률이 켜져 있을 때만)
@@ -159,7 +165,7 @@
   function updateBookStatus() {
     const el = $('rateBook');
     const token = ++bookToken;
-    if (!settings.showRates || online || !O.BookStatus) { el.hidden = true; return; }
+    if (!ratesOn() || online || !O.BookStatus) { el.hidden = true; return; }
     O.BookStatus.check(game.moves.slice()).then((st) => {
       if (token !== bookToken) return;
       el.hidden = !st;
@@ -191,7 +197,7 @@
       lastRecordId = O.Records.saveGame(game).id;
     }
     const win = game.winner === game.human;
-    $('resultTitle').textContent = game.winner ? (win ? '승리!' : '패배') : '무승부';
+    $('resultTitle').textContent = !game.winner ? '무승부' : game.friend && !online ? `${colorName(game.winner)} 승리!` : win ? '승리!' : '패배';
     $('resultText').textContent = game.timedOut
       ? `${colorName(game.timedOut)}이 시간을 다 써서 졌어요.`
       : game.resigned
@@ -216,7 +222,7 @@
     analyzing = false;
     bookToken++;
     $('rateBook').hidden = true;
-    game.reset(settings.color, settings.level);
+    game.reset(settings.color, settings.level, settings.opponent === 2);
     if (opening) game.loadMoves(opening.moves, opening.name);
     ghost = -1;
     rates = null;
@@ -227,9 +233,9 @@
   }
 
   $('rateToggle').addEventListener('click', () => {
-    settings.showRates = !settings.showRates;
+    settings[RATE_KEY()] = !ratesOn();
     O.Settings.save(settings);
-    if (settings.showRates) {
+    if (ratesOn()) {
       if (game.isHumanTurn() && !aiBusy && !rates && !online) analyze();
     } else {
       engine.cancel('analysis');
@@ -275,7 +281,7 @@
     // 복기 중 고른 장면까지의 수를 놓고, 그 기보의 내 돌 색으로 AI와 이어서 둠 (난이도는 지금 설정)
     onBook: (moves) => openings.openFor(moves),
     onReplay(rec, s, color) {
-      newGame({ color }, { moves: rec.moves.slice(0, s), name: rec.opening ? `${rec.opening} 복기` : '복기에서 이어 두기' });
+      newGame({ color, opponent: 1 }, { moves: rec.moves.slice(0, s), name: rec.opening ? `${rec.opening} 복기` : '복기에서 이어 두기' });
     },
     onEnter() {
       reviewing = true;
@@ -293,12 +299,12 @@
       $('playSide').hidden = false;
       $('rateCard').hidden = false;
       render();
-      if (settings.showRates && game.isHumanTurn() && !aiBusy && !rates) analyze();
+      if (ratesOn() && game.isHumanTurn() && !aiBusy && !rates) analyze();
     },
   });
   // 메인 화면에서 바로 흑/백을 골라 새 게임 (난이도는 그대로)
-  $('playBlack').addEventListener('click', () => newGame({ color: O.BLACK }));
-  $('playWhite').addEventListener('click', () => newGame({ color: O.WHITE }));
+  $('playBlack').addEventListener('click', () => newGame({ color: O.BLACK, opponent: 1 }));
+  $('playWhite').addEventListener('click', () => newGame({ color: O.WHITE, opponent: 1 }));
   const openings = new O.OpeningsView({ onPlay: (o, color) => newGame({ color }, o), engine });
   O.SheetNav.init();
   // 주형 상세 화면에서 뒤로가기 → 주형 목록

@@ -52,7 +52,7 @@ h1 { margin: 0; font: 400 32px/1.05 "Black Han Sans", "Noto Sans KR", sans-serif
     linear-gradient(160deg, var(--wood), var(--wood-2));
   box-shadow: 0 2px 0 #f1c987 inset, 0 -3px 0 #a8752f inset, 0 18px 40px rgba(0, 0, 0, .45);
 }
-#board { display: block; width: 100%; aspect-ratio: 1; touch-action: manipulation; cursor: pointer; }
+#board { display: block; width: 100%; aspect-ratio: 1; touch-action: pan-y; cursor: pointer; }
 /* 넓은 화면(태블릿·가로·PC): 판이 화면 높이를 넘지 않게. 위쪽 제목·승률 카드 높이(약 200px)를 빼고 맞춤 */
 @media (min-width: 820px) {
   .board-wrap { width: min(100%, max(360px, calc(100vh - 200px))); justify-self: center; }
@@ -363,3 +363,8 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 /* 무적수 보기: AI 추천 켜기/끄기 줄 */
 .bk-ai-row { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 8px; font-size: 14px; }
 .bk-win { margin-bottom: 8px; background: #2e8b57; color: #fff; }
+
+/* 판 확대 중: 원래 크기로 돌아가는 버튼 (판 오른쪽 위) */
+.board-wrap { overflow: hidden; }
+.zoom-reset { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 6px 12px; border: 0; border-radius: 999px;
+  background: rgba(14, 59, 55, .88); color: #fff; font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }

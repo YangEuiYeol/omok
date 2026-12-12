@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261212105236">
+<link rel="stylesheet" href="css/style.css?v=20261212151713">
 </head>
 <body>
 <main class="app">
@@ -45,6 +45,7 @@
   <section class="table">
     <div class="board-wrap">
       <canvas id="board" aria-label="오목판"></canvas>
+      <button class="zoom-reset" id="zoomReset" type="button" hidden>원래 크기</button>
       <div class="thinking" id="thinking" hidden><span></span>AI가 생각 중</div>
     </div>
 
@@ -121,13 +122,20 @@
   <form class="sheet-card" id="setupForm">
     <h2>새 게임</h2>
     <fieldset>
+      <legend>상대</legend>
+      <div class="seg" data-name="opponent">
+        <button type="button" data-value="1">AI</button>
+        <button type="button" data-value="2">친구 (이 화면)</button>
+      </div>
+    </fieldset>
+    <fieldset data-ai-only>
       <legend>내 돌</legend>
       <div class="seg" data-name="color">
         <button type="button" data-value="1">흑 (선공)</button>
         <button type="button" data-value="2">백 (후공)</button>
       </div>
     </fieldset>
-    <fieldset>
+    <fieldset data-ai-only>
       <legend>AI 난이도</legend>
       <div class="seg" data-name="level">
         <button type="button" data-value="1">입문</button>
@@ -136,6 +144,7 @@
         <button type="button" data-value="4">고급</button>
       </div>
     </fieldset>
+    <p class="note" id="friendNote" hidden>한 화면에서 흑과 백을 번갈아 눌러 둬요. 무르기는 한 수씩 되고, 끝난 판은 기보에 '친구 대전'으로 저장돼요.</p>
     <label class="check"><input type="checkbox" id="confirmTap"> 두 번 탭해서 두기 (잘못 누름 방지)</label>
     <p class="note">렌주룰: 첫 수는 천원(가운데). 흑은 정확히 5목만 승리이고 33·44·장목이 금수(판에 ✕ 표시). 백은 제한이 없고 장목도 승리예요.</p>
     <div class="sheet-actions">
@@ -271,40 +280,41 @@
   </div>
 </div>
 
-<script src="js/engine/board.js?v=20261212105236"></script>
-<script src="js/engine/rules.js?v=20261212105236"></script>
-<script src="js/engine/eval.js?v=20261212105236"></script>
-<script src="js/engine/evalWeights.js?v=20261212105236"></script>
-<script src="js/engine/threats.js?v=20261212105236"></script>
-<script src="js/engine/vct.js?v=20261212105236"></script>
-<script src="js/engine/quietThreats.js?v=20261212105236"></script>
-<script src="js/engine/ttable.js?v=20261212105236"></script>
-<script src="js/data/books.js?v=20261212105236"></script>
-<script src="js/engine/book.js?v=20261212105236"></script>
-<script src="js/engine/bookIndex.js?v=20261212105236"></script>
-<script src="js/engine/bigbook.js?v=20261212105236"></script>
-<script src="js/engine/search.js?v=20261212105236"></script>
-<script src="js/lazyLoad.js?v=20261212105236"></script>
-<script src="js/aiMemo.js?v=20261212105236"></script>
-<script src="js/bookStatus.js?v=20261212105236"></script>
-<script src="js/engineClient.js?v=20261212105236"></script>
-<script src="js/game.js?v=20261212105236"></script>
-<script src="js/ui/boardView.js?v=20261212105236"></script>
-<script src="js/ui/settings.js?v=20261212105236"></script>
-<script src="js/records.js?v=20261212105236"></script>
-<script src="js/review.js?v=20261212105236"></script>
-<script src="js/ui/reviewView.js?v=20261212105236"></script>
-<script src="js/openings.js?v=20261212105236"></script>
-<script src="js/ui/miniBoard.js?v=20261212105236"></script>
-<script src="js/ui/bookView.js?v=20261212105236"></script>
-<script src="js/ui/openingsView.js?v=20261212105236"></script>
-<script src="js/online/turnClock.js?v=20261212105236"></script>
+<script src="js/engine/board.js?v=20261212151713"></script>
+<script src="js/engine/rules.js?v=20261212151713"></script>
+<script src="js/engine/eval.js?v=20261212151713"></script>
+<script src="js/engine/evalWeights.js?v=20261212151713"></script>
+<script src="js/engine/threats.js?v=20261212151713"></script>
+<script src="js/engine/vct.js?v=20261212151713"></script>
+<script src="js/engine/quietThreats.js?v=20261212151713"></script>
+<script src="js/engine/ttable.js?v=20261212151713"></script>
+<script src="js/data/books.js?v=20261212151713"></script>
+<script src="js/engine/book.js?v=20261212151713"></script>
+<script src="js/engine/bookIndex.js?v=20261212151713"></script>
+<script src="js/engine/bigbook.js?v=20261212151713"></script>
+<script src="js/engine/search.js?v=20261212151713"></script>
+<script src="js/lazyLoad.js?v=20261212151713"></script>
+<script src="js/aiMemo.js?v=20261212151713"></script>
+<script src="js/bookStatus.js?v=20261212151713"></script>
+<script src="js/engineClient.js?v=20261212151713"></script>
+<script src="js/game.js?v=20261212151713"></script>
+<script src="js/ui/boardZoom.js?v=20261212151713"></script>
+<script src="js/ui/boardView.js?v=20261212151713"></script>
+<script src="js/ui/settings.js?v=20261212151713"></script>
+<script src="js/records.js?v=20261212151713"></script>
+<script src="js/review.js?v=20261212151713"></script>
+<script src="js/ui/reviewView.js?v=20261212151713"></script>
+<script src="js/openings.js?v=20261212151713"></script>
+<script src="js/ui/miniBoard.js?v=20261212151713"></script>
+<script src="js/ui/bookView.js?v=20261212151713"></script>
+<script src="js/ui/openingsView.js?v=20261212151713"></script>
+<script src="js/online/turnClock.js?v=20261212151713"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="js/online/firebaseConfig.js?v=20261212105236"></script>
-<script src="js/online/firebaseService.js?v=20261212105236"></script>
-<script src="js/ui/onlineView.js?v=20261212105236"></script>
-<script src="js/ui/sheetNav.js?v=20261212105236"></script>
-<script src="js/main.js?v=20261212105236"></script>
+<script src="js/online/firebaseConfig.js?v=20261212151713"></script>
+<script src="js/online/firebaseService.js?v=20261212151713"></script>
+<script src="js/ui/onlineView.js?v=20261212151713"></script>
+<script src="js/ui/sheetNav.js?v=20261212151713"></script>
+<script src="js/main.js?v=20261212151713"></script>
 </body>
 </html>
