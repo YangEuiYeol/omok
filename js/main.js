@@ -316,7 +316,7 @@
     if (lastRecordId) review.open(lastRecordId);
   });
 
-  const setup = O.Settings.setupDialog(settings, newGame);
+  const setup = O.Settings.setupDialog(settings, newGame, () => onlineView.open());
   $('newBtn').addEventListener('click', () => setup.open());
   $('resultAgain').addEventListener('click', () => {
     $('result').hidden = true;

@@ -19,8 +19,8 @@
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가 환경 */ }
   }
 
-  // 새 게임 창. onStart(설정)로 결과 전달
-  function setupDialog(settings, onStart) {
+  // 새 게임 창. onStart(설정)로 결과 전달, 온라인으로 두기를 고르면 onOnline()
+  function setupDialog(settings, onStart, onOnline) {
     const sheet = document.getElementById('setup');
     const form = document.getElementById('setupForm');
     const confirmTap = document.getElementById('confirmTap');
@@ -32,10 +32,10 @@
         for (const b of seg.querySelectorAll('button'))
           b.setAttribute('aria-pressed', String(Number(b.dataset.value) === draft[name]));
       }
-      // 친구 대전이면 내 돌·난이도는 쓰지 않으니 숨김
-      const friend = draft.opponent === 2;
-      for (const f of form.querySelectorAll('[data-ai-only]')) f.hidden = friend;
-      document.getElementById('friendNote').hidden = !friend;
+      // AI랑 두기가 아니면 내 돌·난이도는 쓰지 않으니 숨김
+      for (const f of form.querySelectorAll('[data-ai-only]')) f.hidden = draft.opponent !== 1;
+      document.getElementById('friendNote').hidden = draft.opponent !== 2;
+      document.getElementById('onlineNote').hidden = draft.opponent !== 3;
     }
 
     form.addEventListener('click', (e) => {
@@ -48,6 +48,7 @@
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       sheet.hidden = true;
+      if (draft.opponent === 3) { if (onOnline) onOnline(); return; }
       onStart({ color: draft.color, level: draft.level, opponent: draft.opponent, confirmTap: confirmTap.checked });
     });
 

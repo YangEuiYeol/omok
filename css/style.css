@@ -368,3 +368,5 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 .board-wrap { overflow: hidden; }
 .zoom-reset { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 6px 12px; border: 0; border-radius: 999px;
   background: rgba(14, 59, 55, .88); color: #fff; font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+/* 새 게임: 상대 고르기 버튼 세 개가 좁은 화면에서도 들어가게 */
+.seg[data-name="opponent"] button { font-size: 14px; padding: 4px 2px; line-height: 1.25; word-break: keep-all; }
