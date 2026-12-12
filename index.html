@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261212154344">
+<link rel="stylesheet" href="css/style.css?v=20261213021305">
 </head>
 <body>
 <main class="app">
@@ -50,6 +50,7 @@
     </div>
 
     <aside class="side" id="playSide">
+      <button class="rank-line" id="rankLine" type="button"></button>
       <div class="side-pick">
         <span>내 돌로 새 게임</span>
         <div class="pick">
@@ -63,6 +64,7 @@
         <button class="btn" id="undoBtn">무르기</button>
         <button class="btn" id="openingsBtn">주형</button>
         <button class="btn" id="recordsBtn">기보</button>
+        <button class="btn" id="puzzleBtn">문제</button>
         <button class="btn primary" id="newBtn">새 게임</button>
       </div>
       <div class="online-bar" id="onlineBar" hidden>
@@ -112,6 +114,25 @@
       <div class="rv-card">
         <p class="rv-label">아쉬운 수</p>
         <div class="rv-list" id="rvList"></div>
+      </div>
+    </aside>
+
+    <aside class="side puzzle" id="puzzleSide" hidden>
+      <div class="rv-head">
+        <div><h2 id="pzTitle">문제</h2><p id="pzCount"></p></div>
+        <div class="rv-head-btns">
+          <button class="btn small" id="pzToList">목록</button>
+          <button class="btn small" id="pzExit">대국으로</button>
+        </div>
+      </div>
+      <div class="rv-card">
+        <p class="pz-msg" id="pzMsg"></p>
+        <div class="pick">
+          <button class="btn small" id="pzRetry">처음부터</button>
+          <button class="btn small" id="pzAnswer">정답 보기</button>
+          <button class="btn small primary" id="pzNext">다음 문제</button>
+        </div>
+        <p class="note">내 수는 매번 4나 열린 3이어야 하고, 상대가 4를 만들면 먼저 막아야 해요. 상대 수비는 고급 AI가 둬요.</p>
       </div>
     </aside>
   </section>
@@ -269,10 +290,25 @@
   </div>
 </div>
 
+<div class="sheet" id="puzzles" hidden>
+  <div class="sheet-card">
+    <h2>문제 풀기 (4·3 몰아 이기기)</h2>
+    <div class="seg" id="pzTabs">
+      <button type="button" data-lvl="초급">초급</button>
+      <button type="button" data-lvl="중급">중급</button>
+      <button type="button" data-lvl="고급">고급</button>
+    </div>
+    <p class="note" id="pzSummary"></p>
+    <ul class="pz-list" id="pzList"></ul>
+    <div class="sheet-actions one"><button class="btn" id="pzListClose">닫기</button></div>
+  </div>
+</div>
+
 <div class="sheet" id="result" hidden>
   <div class="sheet-card result-card">
     <h2 id="resultTitle"></h2>
     <p id="resultText"></p>
+    <p class="result-rank" id="resultRank" hidden></p>
     <div class="sheet-actions">
       <button class="btn" id="resultClose">판 보기</button>
       <button class="btn" id="resultReview">복기하기</button>
@@ -281,41 +317,43 @@
   </div>
 </div>
 
-<script src="js/engine/board.js?v=20261212154344"></script>
-<script src="js/engine/rules.js?v=20261212154344"></script>
-<script src="js/engine/eval.js?v=20261212154344"></script>
-<script src="js/engine/evalWeights.js?v=20261212154344"></script>
-<script src="js/engine/threats.js?v=20261212154344"></script>
-<script src="js/engine/vct.js?v=20261212154344"></script>
-<script src="js/engine/quietThreats.js?v=20261212154344"></script>
-<script src="js/engine/ttable.js?v=20261212154344"></script>
-<script src="js/data/books.js?v=20261212154344"></script>
-<script src="js/engine/book.js?v=20261212154344"></script>
-<script src="js/engine/bookIndex.js?v=20261212154344"></script>
-<script src="js/engine/bigbook.js?v=20261212154344"></script>
-<script src="js/engine/search.js?v=20261212154344"></script>
-<script src="js/lazyLoad.js?v=20261212154344"></script>
-<script src="js/aiMemo.js?v=20261212154344"></script>
-<script src="js/bookStatus.js?v=20261212154344"></script>
-<script src="js/engineClient.js?v=20261212154344"></script>
-<script src="js/game.js?v=20261212154344"></script>
-<script src="js/ui/boardZoom.js?v=20261212154344"></script>
-<script src="js/ui/boardView.js?v=20261212154344"></script>
-<script src="js/ui/settings.js?v=20261212154344"></script>
-<script src="js/records.js?v=20261212154344"></script>
-<script src="js/review.js?v=20261212154344"></script>
-<script src="js/ui/reviewView.js?v=20261212154344"></script>
-<script src="js/openings.js?v=20261212154344"></script>
-<script src="js/ui/miniBoard.js?v=20261212154344"></script>
-<script src="js/ui/bookView.js?v=20261212154344"></script>
-<script src="js/ui/openingsView.js?v=20261212154344"></script>
-<script src="js/online/turnClock.js?v=20261212154344"></script>
+<script src="js/engine/board.js?v=20261213021305"></script>
+<script src="js/engine/rules.js?v=20261213021305"></script>
+<script src="js/engine/eval.js?v=20261213021305"></script>
+<script src="js/engine/evalWeights.js?v=20261213021305"></script>
+<script src="js/engine/threats.js?v=20261213021305"></script>
+<script src="js/engine/vct.js?v=20261213021305"></script>
+<script src="js/engine/quietThreats.js?v=20261213021305"></script>
+<script src="js/engine/ttable.js?v=20261213021305"></script>
+<script src="js/data/books.js?v=20261213021305"></script>
+<script src="js/engine/book.js?v=20261213021305"></script>
+<script src="js/engine/bookIndex.js?v=20261213021305"></script>
+<script src="js/engine/bigbook.js?v=20261213021305"></script>
+<script src="js/engine/search.js?v=20261213021305"></script>
+<script src="js/lazyLoad.js?v=20261213021305"></script>
+<script src="js/aiMemo.js?v=20261213021305"></script>
+<script src="js/bookStatus.js?v=20261213021305"></script>
+<script src="js/engineClient.js?v=20261213021305"></script>
+<script src="js/game.js?v=20261213021305"></script>
+<script src="js/ui/boardZoom.js?v=20261213021305"></script>
+<script src="js/ui/boardView.js?v=20261213021305"></script>
+<script src="js/ui/settings.js?v=20261213021305"></script>
+<script src="js/rank.js?v=20261213021305"></script>
+<script src="js/records.js?v=20261213021305"></script>
+<script src="js/review.js?v=20261213021305"></script>
+<script src="js/ui/puzzleView.js?v=20261213021305"></script>
+<script src="js/ui/reviewView.js?v=20261213021305"></script>
+<script src="js/openings.js?v=20261213021305"></script>
+<script src="js/ui/miniBoard.js?v=20261213021305"></script>
+<script src="js/ui/bookView.js?v=20261213021305"></script>
+<script src="js/ui/openingsView.js?v=20261213021305"></script>
+<script src="js/online/turnClock.js?v=20261213021305"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="js/online/firebaseConfig.js?v=20261212154344"></script>
-<script src="js/online/firebaseService.js?v=20261212154344"></script>
-<script src="js/ui/onlineView.js?v=20261212154344"></script>
-<script src="js/ui/sheetNav.js?v=20261212154344"></script>
-<script src="js/main.js?v=20261212154344"></script>
+<script src="js/online/firebaseConfig.js?v=20261213021305"></script>
+<script src="js/online/firebaseService.js?v=20261213021305"></script>
+<script src="js/ui/onlineView.js?v=20261213021305"></script>
+<script src="js/ui/sheetNav.js?v=20261213021305"></script>
+<script src="js/main.js?v=20261213021305"></script>
 </body>
 </html>

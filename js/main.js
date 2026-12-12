@@ -19,6 +19,7 @@
   let reviewing = false;
   let lastRecordId = null;
   let online = null; // 온라인 대국 중이면 { gid, oppId, oppName }
+  let puzzle = null; // 문제 풀기 (PuzzleView)
 
   const colorName = (c) => (c === O.BLACK ? '흑' : '백');
   // 자리별 승률 켜짐 여부: 친구 대전은 따로 저장 (기본 꺼짐)
@@ -68,9 +69,36 @@
     $('swapBtn').disabled = !!online || game.over;
     $('swapBtn').hidden = friend;
     $('swapBtn').textContent = `이 판에서 흑백 바꾸기 (나 → ${colorName(O.other(game.human))})`;
+    renderRank();
     $('resignBtn').hidden = !online || game.over;
     // 온라인 대전은 '새 게임'에서 시작. 이 줄은 온라인 대국 중 기권 버튼만 보여 줌
     $('onlineBar').hidden = $('resignBtn').hidden;
+  }
+
+  // 내 급수 줄 (AI 대국 결과로 바뀜)
+  function renderRank() {
+    const r = O.Rank.summary();
+    $('rankLine').textContent = `내 급수 ${r.title} · ${r.rating}점 · 다음 급까지 ${r.toNext}점`;
+  }
+
+  // AI 대국이 끝나면 급수 반영. 도움을 쓴 판(연습 대국)은 반영하지 않음
+  function rankResult() {
+    const el = $('resultRank');
+    el.hidden = true;
+    if (game.friend || online || game.rankDone) return;
+    game.rankDone = true;
+    if (game.assist.size) {
+      el.textContent = `연습 대국이라 급수에 반영하지 않았어요 (${[...game.assist].join(', ')} 사용)`;
+      el.hidden = false;
+      return;
+    }
+    const res = game.winner === game.human ? 1 : game.winner ? 0 : 0.5;
+    const r = O.Rank.record(game.level, game.human, res);
+    el.textContent = `급수 ${r.delta >= 0 ? '+' : ''}${r.delta}점 → ${r.after}점 · ${r.titleAfter}` +
+      (r.up ? ` · ${r.titleAfter}로 올랐어요!` : r.down ? ` · ${r.titleAfter}로 내려갔어요` : '');
+    el.classList.toggle('up', r.up);
+    el.hidden = false;
+    renderRank();
   }
 
   function renderRateCard(humanTurn) {
@@ -100,6 +128,7 @@
   }
 
   function onTap(p) {
+    if (puzzle && puzzle.active) return puzzle.tap(p);
     if (reviewing || !game.isHumanTurn() || aiBusy) return;
     if (online && !onlineSvc.gid) return;
     if (settings.confirmTap && ghost !== p) {
@@ -179,6 +208,7 @@
 
   function analyze() {
     const token = ++analysisToken;
+    game.assist.add('자리별 승률');
     updateBookStatus();
     analyzing = true;
     render();
@@ -208,6 +238,7 @@
         ? `${colorName(game.winner)}이 ${game.moves.length}수 만에 오목을 완성했어요.`
         : '판이 가득 찼어요.';
     if (online) onlineSvc.leaveGame(true); // 끝난 판은 이어 두기 대상에서 뺌
+    rankResult();
     setTimeout(() => { $('result').hidden = false; }, 500);
   }
 
@@ -258,6 +289,7 @@
     aiBusy = false;
     analyzing = false;
     game.swapSides();
+    game.assist.add('흑백 바꾸기');
     ghost = -1;
     rates = null;
     if (game.toMove === game.ai) aiMove();
@@ -270,6 +302,7 @@
     engine.cancel('analysis');
     aiBusy = false;
     if (!game.undo()) return render();
+    game.assist.add('무르기');
     ghost = -1;
     $('result').hidden = true;
     if (game.toMove === game.ai) aiMove();
@@ -284,6 +317,7 @@
     onBook: (moves) => openings.openFor(moves),
     onReplay(rec, s, color) {
       newGame({ color, opponent: 1 }, { moves: rec.moves.slice(0, s), name: rec.opening ? `${rec.opening} 복기` : '복기에서 이어 두기' });
+      game.assist.add('복기에서 이어 두기');
     },
     onEnter() {
       reviewing = true;
@@ -312,6 +346,37 @@
   // 주형 상세 화면에서 뒤로가기 → 주형 목록
   O.SheetNav.register('openings', { back: () => openings.back(), draggable: true });
   $('openingsBtn').addEventListener('click', () => openings.open());
+  // 문제 풀기: 큰 판을 문제 판으로 쓰고, 끝나면 대국 화면으로 돌아옴
+  puzzle = new O.PuzzleView({
+    view,
+    engine,
+    confirm: () => settings.confirmTap,
+    onEnter() {
+      reviewing = true; // 대국 화면 그리기를 멈춤
+      engine.cancel('analysis');
+      analyzing = false;
+      $('playSide').hidden = true;
+      $('rateCard').hidden = true;
+      $('puzzleSide').hidden = false;
+      $('thinking').hidden = true;
+      $('status').textContent = '문제 풀이 중';
+    },
+    onExit() {
+      reviewing = false;
+      $('puzzleSide').hidden = true;
+      $('playSide').hidden = false;
+      $('rateCard').hidden = false;
+      render();
+      if (ratesOn() && game.isHumanTurn() && !aiBusy && !rates) analyze();
+    },
+  });
+  $('puzzleBtn').addEventListener('click', () => puzzle.openList());
+  O.SheetNav.register('puzzles', {});
+
+  $('rankLine').addEventListener('click', () => {
+    const r = O.Rank.summary();
+    flash(`급수 대국 ${r.games}판 ${r.wins}승 · 최고 ${O.Rank.title(r.best)} (${r.best}점) · 도움 없이 둔 AI 대국만 반영`);
+  });
   $('recordsBtn').addEventListener('click', () => review.openList());
   $('resultReview').addEventListener('click', () => {
     $('result').hidden = true;

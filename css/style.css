@@ -370,3 +370,20 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
   background: rgba(14, 59, 55, .88); color: #fff; font: inherit; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 /* 새 게임: 상대 고르기 버튼 세 개가 좁은 화면에서도 들어가게 */
 .seg[data-name="opponent"] button { font-size: 14px; padding: 4px 2px; line-height: 1.25; word-break: keep-all; }
+
+/* 내 급수 줄 */
+.rank-line { display: block; width: 100%; margin: 0 0 10px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px;
+  background: rgba(255,255,255,.05); color: #f3d36b; font: 600 14px "Noto Sans KR", sans-serif; text-align: left; cursor: default; }
+.result-rank { margin: 6px 0 0; font-weight: 600; color: #2e6b4f; }
+.result-rank.up { color: #c0392b; }
+
+/* 문제 풀기 */
+.pz-list { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 50vh; overflow: auto; }
+.pz-item { width: 100%; min-height: 56px; border-radius: 10px; border: 1.5px solid #c9c1ad; background: #fff; color: #1d2422; display: grid; place-items: center; gap: 0; cursor: pointer; position: relative; font: 500 12px "Noto Sans KR", sans-serif; }
+.pz-item b { font-size: 17px; }
+.pz-item.done { background: #e4f3ea; border-color: #2e8b57; }
+.pz-item i { position: absolute; top: 3px; right: 6px; color: #2e8b57; font-style: normal; font-weight: 700; }
+.pz-msg { min-height: 44px; margin: 0 0 10px; font-weight: 600; }
+.pz-msg.ok { color: #7fd49b; }
+.pz-msg.fail { color: #ff8a7a; }
+.pz-msg.warn { color: #f0b35a; }

@@ -24,6 +24,7 @@
       this.swaps = []; // 흑백을 바꾼 시점(그때까지 놓인 수 개수). 기보에 저장해 수마다 누가 뒀는지 알 수 있게 함
       this.undoFloor = 0; // 무르기로 넘어갈 수 없는 수 개수 (흑백을 바꾼 시점)
       this.friend = friend;
+      this.assist = new Set(); // 이 판에서 쓴 도움(무르기·흑백 바꾸기·자리별 승률 등). 있으면 급수에 반영하지 않음
       if (friend) this._syncFriend();
     }
 
