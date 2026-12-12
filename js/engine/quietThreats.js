@@ -82,5 +82,5 @@
     return res;
   }
 
-  O.QuietThreats = { detect, verify };
+  O.QuietThreats = { detect, verify, holds };
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -221,6 +221,12 @@
       this.lastRoot = null;
       if (g.win >= 0) return g.win;
 
+      // 이미 이긴 판이면(연속 4로 바로 이김) 자료의 긴 수순보다 이기는 수를 먼저 둠
+      if (cfg.vcf && !g.forced) {
+        const v = T().findVCF(this, c, 14, 6000);
+        if (v >= 0) { this.why = { kind: 'win' }; return v; }
+      }
+
       // 중급 이상 흑은 무적수 자료에 있는 국면이면 그 수를 그대로 둠
       if (c === BLACK && level >= 3) {
         const bk = this._bookMove(g);
@@ -239,12 +245,6 @@
 
       this.deadline = Date.now() + cfg.time;
       this.aborted = false;
-
-      // 내 연속 4 필승이 있으면 바로 둠
-      if (cfg.vcf && !g.forced) {
-        const v = T().findVCF(this, c, 14, 6000);
-        if (v >= 0) { this.why = { kind: 'win' }; return v; }
-      }
 
       // 4와 열린 3으로 몰아 이기는 수순(VCT)이 있으면 둠. 생각 시간의 일부만 씀
       if (cfg.vct && !g.forced && O.VCT) {
@@ -341,8 +341,9 @@
 
       const fixed = this._guard(c, g.moves);
       let moves = g.moves;
+      let vcf = -1; // 연속 4로 바로 이기는 수 (있으면 무적수 자료 수보다 앞에 둠)
       if (!g.forced) {
-        let v = T().findVCF(this, c, 14, 4000);
+        let v = vcf = T().findVCF(this, c, 14, 4000);
         if (v < 0 && O.VCT) v = O.VCT.findVCT(this, c, { ...ANALYZE_VCT, deadline: start + timeMs * 0.25 });
         if (v >= 0) {
           fixed.set(v, WIN - 30);
@@ -360,7 +361,7 @@
         depth = d;
       }
       const out = last.map((r) => ({ p: r.p, rate: toWinRate(r.v), v: r.v, depth }));
-      if (c === BLACK) {
+      if (c === BLACK && vcf < 0) {
         let bk = this._bookMove(g), name = this.bookName;
         if (bk < 0 && O.BigBook && this.moves) {
           const bm = O.BigBook.blackMove(this.moves);

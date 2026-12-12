@@ -156,10 +156,30 @@
       t.querySelector('.switch-text').textContent = this.aiOn ? '켜짐' : '꺼짐';
     }
 
+    // 흑 차례에 바로 이길 수 있는 수: 오목 자리 또는 연속 4(VCF) 첫 수. 없으면 -1
+    // 자료의 긴 수순 대신 이 수를 먼저 보여 줌 (AI 추측이 아니라 확실한 승리라서 AI 끄기와 상관없이 보여 줌)
+    _quickWin() {
+      if (this.moves.length % 2 !== 0 || this._over() || !O.Search || !O.Threats) return { p: -1 };
+      const key = this.moves.join(',');
+      if (this._qwKey === key) return this._qw;
+      const s = new O.Search(this._board());
+      const g = s.genMoves(O.BLACK, 2);
+      let r = { p: -1 };
+      if (g.win >= 0) r = { p: g.win, kind: '오목' };
+      else if (!g.forced) {
+        const v = O.Threats.findVCF(s, O.BLACK, 14, 4000);
+        if (v >= 0) r = { p: v, kind: '연속 4' };
+      }
+      this._qwKey = key;
+      this._qw = r;
+      return r;
+    }
+
     // 수가 놓인 뒤: 백 차례면 백 추천 자리를, 자료가 없는 흑 차례면 흑 수를 AI에게 물음
     _afterMove() {
       if (this._over() || !this.aiOn) return;
       const blackTurn = this.moves.length % 2 === 0;
+      if (blackTurn && this._quickWin().p >= 0) return; // 바로 이기는 수가 있으면 AI에게 묻지 않음
       if (!blackTurn || !(this.node && this.node.kids.size)) this._askAI();
     }
 
@@ -212,6 +232,8 @@
       const blackTurn = this.moves.length % 2 === 0;
       const marks = kids.map(([p], i) => ({ p, text: MARKS[i] || '' }));
       if (this.suggest >= 0) marks.push({ p: this.suggest, text: 'AI' });
+      const win = blackTurn ? this._quickWin() : { p: -1 };
+      if (win.p >= 0) { const k = marks.findIndex((m) => m.p === win.p); if (k >= 0) marks.splice(k, 1); marks.push({ p: win.p, text: '승' }); }
       this.size = O.MiniBoard.fitSize([...this.moves, ...kids.map(([p]) => p)]);
       $('bkBoard').innerHTML = O.MiniBoard(this.moves, this.size, { numbers: true, labels: true, markLast: this.moves.length > 3, marks, rings: this.ai });
 
@@ -257,6 +279,11 @@
         html = (blackTurn ? '' : rec) + `<p class="bk-who">${head}</p><div class="bk-grid">` + kids.map(([p, k], i) =>
           `<button class="bk-opt ${blackTurn ? 'is-b' : ''} ${p === this.suggest ? 'is-ai' : ''}" data-p="${p}"><b>${MARKS[i] || ''}</b>${O.label(p)}<small>${k.lines}갈래</small></button>`).join('') + '</div>';
         if (!blackTurn) html += tapHint;
+      }
+      // 흑이 이미 이긴 판이면 자료 수순보다 바로 이기는 수를 맨 위에 보여 줌
+      if (win.p >= 0 && !this._over()) {
+        html = `<p class="bk-who">흑이 바로 이길 수 있어요 (판의 '승' · ${win.kind})</p>
+          <button class="btn small wide bk-next bk-win" data-p="${win.p}">바로 이기는 수 ${O.label(win.p)} 두기 ›</button>` + html;
       }
       $('bkOpts').innerHTML = html;
       $('bkBack').disabled = !this.history.length;

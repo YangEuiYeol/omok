@@ -362,3 +362,4 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 
 /* 무적수 보기: AI 추천 켜기/끄기 줄 */
 .bk-ai-row { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 8px; font-size: 14px; }
+.bk-win { margin-bottom: 8px; background: #2e8b57; color: #fff; }
