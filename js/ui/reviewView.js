@@ -92,7 +92,7 @@
           <button class="rec-open" data-open="${r.id}">
             <b class="res res-${res === '승' ? 'win' : res === '패' ? 'lose' : 'draw'}">${res}</b>
             <span><strong>${O.Records.dateText(r.date)}</strong>
-            <small>${r.opening ? r.opening + ' · ' : ''}${(O.LEVELS[r.level] || O.LEVELS[4]).name} · 나 ${colorName(r.human)} · ${r.moves.length}수${r.analysis ? ' · 분석 완료' : ''}</small></span>
+            <small>${r.opening ? r.opening + ' · ' : ''}${(O.LEVELS[r.level] || O.LEVELS[4]).name} · 나 ${O.Records.colorText(r)} · ${r.moves.length}수${r.analysis ? ' · 분석 완료' : ''}</small></span>
           </button>
           <button class="rec-del" data-del="${r.id}">삭제</button>
         </li>`;
@@ -107,10 +107,10 @@
       this.active = true;
       this.analysis = rec.analysis || [];
       this.done = !!rec.analysis;
-      this.total = rec.moves.filter((_, i) => R().colorAt(i) === rec.human && i >= Math.max(1, rec.base || 0)).length;
+      this.total = rec.moves.filter((_, i) => O.Records.isMine(rec, i) && i >= Math.max(1, rec.base || 0)).length;
       const res = O.Records.resultText(rec);
       $('rvTitle').textContent = res === '승' ? '이긴 판 복기' : res === '패' ? '진 판 복기' : '무승부 복기';
-      $('rvMeta').textContent = `${O.Records.dateText(rec.date)} · ${rec.opening ? rec.opening + ' · ' : ''}${(O.LEVELS[rec.level] || O.LEVELS[4]).name} · 나 ${colorName(rec.human)}`;
+      $('rvMeta').textContent = `${O.Records.dateText(rec.date)} · ${rec.opening ? rec.opening + ' · ' : ''}${(O.LEVELS[rec.level] || O.LEVELS[4]).name} · 나 ${O.Records.colorText(rec)}`;
       $('rvSlider').max = rec.moves.length;
       this.onEnter();
       // 첫 화면: 분석이 있으면 가장 큰 실수 직전, 없으면 처음부터
@@ -207,7 +207,7 @@
         ghost: -1,
         rates,
         played: entry ? entry.played : -1,
-        playedColor: this.rec.human,
+        playedColor: R().colorAt(s), // 분석한 수는 내 수라서 이 수의 색이 곧 내 색
         forbidden: [],
         winLine: null,
       });
@@ -234,7 +234,7 @@
           <span class="pair">최선 자리 <b>${O.label(entry.best)} · ${entry.bestRate}%</b></span>`;
       } else if (s >= moves.length) {
         el.textContent = `끝 · ${rec.winner ? colorName(rec.winner) + ' 승리' : '무승부'} (${moves.length}수)`;
-      } else if (R().colorAt(s) === rec.human) {
+      } else if (O.Records.isMine(rec, s)) {
         el.textContent = s === 0 ? '1수째: 첫 수는 천원 고정이라 분석하지 않아요.'
           : s < (rec.base || 0) ? `${s + 1}수째: ${rec.opening || '주형'}의 정해진 수라 분석하지 않아요.`
           : `${s + 1}수째 내 차례 · 분석 중…`;

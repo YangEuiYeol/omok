@@ -41,13 +41,14 @@
       const id = ++this.runId;
       const targets = [];
       rec.moves.forEach((p, i) => {
-        if (colorAt(i) === rec.human && i >= Math.max(1, rec.base || 0)) targets.push(i); // 천원·주형 수는 제외
+        if (O.Records.isMine(rec, i) && i >= Math.max(1, rec.base || 0)) targets.push(i); // 내가 둔 수만 (천원·주형 수는 제외)
       });
       const out = [];
       onProgress(out, targets.length);
       for (const i of targets) {
         const board = boardAt(rec.moves, i);
-        const results = await this._analyze(board, rec.human);
+        const me = colorAt(i); // 이 수를 둘 때의 내 색 (흑백을 바꾼 판도 맞게)
+        const results = await this._analyze(board, me);
         if (id !== this.runId) throw new Error('cancelled');
         const played = rec.moves[i];
         let playedRate;
@@ -56,10 +57,10 @@
           playedRate = hit.rate;
         } else {
           // 후보 밖의 수: 둔 뒤 상대가 가장 좋은 수를 뒀을 때의 상대 승률로 계산
-          board[played] = rec.human;
-          if (O.Rules.isWin(board, O.xOf(played), O.yOf(played), rec.human)) playedRate = 100;
+          board[played] = me;
+          if (O.Rules.isWin(board, O.xOf(played), O.yOf(played), me)) playedRate = 100;
           else {
-            const reply = await this._analyze(board, O.other(rec.human));
+            const reply = await this._analyze(board, O.other(me));
             if (id !== this.runId) throw new Error('cancelled');
             playedRate = reply.length ? 100 - reply[0].rate : 50;
           }

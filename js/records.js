@@ -17,7 +17,8 @@
     const rec = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       date: Date.now(),
-      human: game.human,
+      human: game.human, // 마지막에 내가 둔 색 (흑백을 바꿨으면 바꾼 뒤의 색)
+      swaps: (game.swaps || []).slice(), // 흑백을 바꾼 시점들
       level: game.level,
       moves: game.moves.slice(),
       winner: game.winner,
@@ -44,6 +45,24 @@
 
   function remove(id) { writeAll(readAll().filter((r) => r.id !== id)); }
 
+  // i번째 수(0부터)를 둘 때 내 색. 흑백을 바꾼 기보는 바꾼 시점마다 색이 뒤집힘
+  function humanAt(rec, i) {
+    let c = rec.human;
+    for (const s of rec.swaps || []) if (i < s) c = O.other(c);
+    return c;
+  }
+
+  // i번째 수를 내가 뒀는지
+  function isMine(rec, i) {
+    return (i % 2 === 0 ? O.BLACK : O.WHITE) === humanAt(rec, i);
+  }
+
+  // 목록·복기 제목에 쓰는 내 색 (바꿨으면 '흑→백')
+  function colorText(rec) {
+    const name = (c) => (c === O.BLACK ? '흑' : '백');
+    return rec.swaps && rec.swaps.length ? `${name(humanAt(rec, 0))}→${name(rec.human)}` : name(rec.human);
+  }
+
   function resultText(rec) {
     if (!rec.winner) return '무승부';
     return rec.winner === rec.human ? '승' : '패';
@@ -55,5 +74,5 @@
     return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  O.Records = { saveGame, list, get, update, remove, resultText, dateText };
+  O.Records = { saveGame, list, get, update, remove, resultText, dateText, humanAt, isMine, colorText };
 })(self);

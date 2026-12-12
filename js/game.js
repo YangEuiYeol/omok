@@ -20,6 +20,8 @@
       this.opening = null; // 주형으로 시작했을 때 주형 이름
       this.resigned = 0; // 온라인 대전에서 기권한 쪽 색
       this.timedOut = 0; // 온라인 대전에서 시간패한 쪽 색
+      this.swaps = []; // 흑백을 바꾼 시점(그때까지 놓인 수 개수). 기보에 저장해 수마다 누가 뒀는지 알 수 있게 함
+      this.undoFloor = 0; // 무르기로 넘어갈 수 없는 수 개수 (흑백을 바꾼 시점)
     }
 
     // 주형 등 정해진 수순으로 시작
@@ -29,9 +31,12 @@
       this.opening = openingName || null;
     }
 
-    // 시작 수 이후에 내가 둔 수가 있어야 무를 수 있음
+    // 무르기로 돌아갈 수 있는 가장 앞 (주형의 정해진 수, 흑백을 바꾼 시점)
+    _floor() { return Math.max(this.base, this.undoFloor); }
+
+    // 시작 수(또는 흑백을 바꾼 뒤) 이후에 내가 둔 수가 있어야 무를 수 있음
     canUndo() {
-      for (let i = Math.max(this.base, 1); i < this.moves.length; i++)
+      for (let i = Math.max(this._floor(), 1); i < this.moves.length; i++)
         if ((i % 2 === 0 ? BLACK : WHITE) === this.human) return true;
       return false;
     }
@@ -39,10 +44,15 @@
     get toMove() { return this.moves.length % 2 === 0 ? BLACK : WHITE; }
     get last() { return this.moves.length ? this.moves[this.moves.length - 1] : -1; }
     // 지금 판 그대로 내 돌과 AI 돌을 바꿈
+    // 바꾼 시점을 기록해 두고, 그 앞의 수는 무르지 못하게 함 (앞의 수는 다른 색으로 둔 수라서)
     swapSides() {
       this.human = O.other(this.human);
       this.ai = O.other(this.ai);
-      this.swapped = true;
+      const n = this.moves.length;
+      // 같은 자리에서 두 번 바꾸면 원래대로이니 기록도 지움
+      if (this.swaps[this.swaps.length - 1] === n) this.swaps.pop();
+      else this.swaps.push(n);
+      this.undoFloor = this.swaps.length ? this.swaps[this.swaps.length - 1] : 0;
     }
 
     isHumanTurn() { return !this.over && this.toMove === this.human; }
@@ -70,7 +80,7 @@
       if (!this.canUndo()) return false;
       do {
         this.board[this.moves.pop()] = 0;
-      } while (this.moves.length > this.base && this.toMove !== this.human);
+      } while (this.moves.length > this._floor() && this.toMove !== this.human);
       this.over = false;
       this.winner = 0;
       this.winLine = null;

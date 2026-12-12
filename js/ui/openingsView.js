@@ -150,7 +150,7 @@
         .filter(({ g }) => this.filter === 'all' || String(g.r) === this.filter)
         .map(({ g, k }) => `<button data-g="${k}" class="${k === this.sel ? 'on' : ''}">
             <b class="res res-${g.r === 1 ? 'b' : g.r === 2 ? 'w' : 'd'}">${res[g.r]}</b>
-            <span>흑 ${esc(g.b)} · 백 ${esc(g.w)}<small class="src">${esc(g.s || '')}</small></span><small>${g.m.length}수</small></button>`).join('')
+            <span>실전 기보 ${k + 1}번<small class="src">${esc(g.s || '')}</small></span><small>${g.m.length}수</small></button>`).join('')
         || '<p class="muted-d">해당하는 기보가 없어요.</p>';
     }
 
@@ -162,7 +162,7 @@
       let far = 0;
       for (const m of g.m) far = Math.max(far, Math.abs(O.xOf(m) - 7), Math.abs(O.yOf(m) - 7));
       this.size = Math.min(15, Math.max(9, far * 2 + 3));
-      $('opRefTitle').textContent = `흑 ${g.b} · 백 ${g.w}`;
+      $('opRefTitle').textContent = `실전 기보 ${k + 1}번 · `;
       $('opRefResult').textContent = g.r === 1 ? '흑 승' : g.r === 2 ? '백 승' : '무승부';
       $('opRef').hidden = false;
       this._renderGames();
