@@ -344,3 +344,6 @@ legend { font-weight: 700; margin-bottom: 6px; font-size: 15px; }
 /* 자리별 승률 카드: 무적수 자료 안/밖 */
 .rate-book { margin: 4px 0 0; font-size: 13px; color: #7fd49b; }
 .rate-book.out { color: #f0b35a; }
+
+/* 무적수 보기: AI 추천 켜기/끄기 줄 */
+.bk-ai-row { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 8px; font-size: 14px; }

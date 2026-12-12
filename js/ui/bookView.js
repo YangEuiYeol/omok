@@ -6,6 +6,14 @@
 
   const AI_TIME = 5000; // AI 연구: 자료 밖 흑 수 찾는 시간(ms)
   const WHITE_TIME = 3000; // 백 차례 추천 자리 찾는 시간(ms)
+  const AI_KEY = 'omok.bookAI'; // AI 추천 켜기/끄기 저장 (다음에 열 때도 유지)
+
+  function loadAiOn() {
+    try { return localStorage.getItem(AI_KEY) !== 'off'; } catch (e) { return true; }
+  }
+  function saveAiOn(on) {
+    try { localStorage.setItem(AI_KEY, on ? 'on' : 'off'); } catch (e) { /* 저장 불가 환경 */ }
+  }
 
   class BookView {
     constructor(engine) {
@@ -22,6 +30,17 @@
         if (!svg || !this.book) return; // AI가 생각 중이어도 바로 둘 수 있음 (그 생각은 멈춤)
         const p = O.MiniBoard.pointAt(svg, this.size, e.clientX, e.clientY);
         if (p >= 0) this._choose(p);
+      });
+      // AI 추천 켜기/끄기: 끄면 AI 연구·추천을 멈추고 자료 수순만 보여 줌
+      this.aiOn = loadAiOn();
+      this._showAiSwitch();
+      $('bkAiToggle').addEventListener('click', () => {
+        this.aiOn = !this.aiOn;
+        saveAiOn(this.aiOn);
+        this._showAiSwitch();
+        if (!this.book) return;
+        if (this.aiOn) { this._render(); this._afterMove(); }
+        else { this._stopAI(); this._render(); }
       });
       $('bkBack').addEventListener('click', () => this._back());
       $('bkReset').addEventListener('click', () => this._reset());
@@ -131,16 +150,22 @@
       return O.Rules.isWin(b, O.xOf(m), O.yOf(m), (n - 1) % 2 ? O.WHITE : O.BLACK);
     }
 
+    _showAiSwitch() {
+      const t = $('bkAiToggle');
+      t.setAttribute('aria-checked', String(this.aiOn));
+      t.querySelector('.switch-text').textContent = this.aiOn ? '켜짐' : '꺼짐';
+    }
+
     // 수가 놓인 뒤: 백 차례면 백 추천 자리를, 자료가 없는 흑 차례면 흑 수를 AI에게 물음
     _afterMove() {
-      if (this._over()) return;
+      if (this._over() || !this.aiOn) return;
       const blackTurn = this.moves.length % 2 === 0;
       if (!blackTurn || !(this.node && this.node.kids.size)) this._askAI();
     }
 
     // 고급 AI가 지금 차례의 좋은 자리를 찾음. 찾은 자리는 판에 'AI'로 표시만 하고 두는 건 직접
     _askAI() {
-      if (!this.engine || this.thinking || this._over()) return;
+      if (!this.engine || !this.aiOn || this.thinking || this._over()) return;
       const color = this.moves.length % 2 === 0 ? O.BLACK : O.WHITE;
       // 같은 국면에서 이미 고른 AI 추천(대국 승률 포함)이 있으면 그대로 보여 줌
       const board = this._board();
@@ -202,7 +227,7 @@
       $('bkLine').textContent = line;
 
       let html;
-      const tapHint = '<p class="bk-tip">목록에 없는 자리도 판을 눌러 둘 수 있어요. 자료 밖이면 AI가 흑 응수를 찾아요(AI 연구, 고리 표시).</p>';
+      const tapHint = `<p class="bk-tip">목록에 없는 자리도 판을 눌러 둘 수 있어요.${this.aiOn ? ' 자료 밖이면 AI가 흑 응수를 찾아요(AI 연구, 고리 표시).' : ''}</p>`;
       const who = blackTurn ? '흑' : '백';
       // AI 추천 줄 (백 차례는 항상, 흑 차례는 자료가 없을 때)
       let rec = '';
@@ -218,10 +243,10 @@
         html = `<p class="bk-end">오목이 완성됐어요.${this.outAt >= 0 ? ' 자료 밖 수순은 AI 연구 결과라 확실한 무적수는 아니에요.' : ''}</p>`;
       } else if (!kids.length) {
         if (blackTurn) {
-          html = rec || `<p class="bk-end">${this.aiFail ? 'AI가 둘 수를 찾지 못했어요.' : '자료에 이 다음 흑 수가 없어요.'}</p>
-            <button class="btn small wide" id="bkAsk">AI에게 흑 수 묻기 (AI 연구)</button>`;
+          html = rec || `<p class="bk-end">${this.aiFail ? 'AI가 둘 수를 찾지 못했어요.' : '자료에 이 다음 흑 수가 없어요.'}${this.aiOn ? '' : ' AI 추천이 꺼져 있어요. 판을 눌러 직접 둘 수 있어요.'}</p>` +
+            (this.aiOn ? '<button class="btn small wide" id="bkAsk">AI에게 흑 수 묻기 (AI 연구)</button>' : '');
         } else {
-          html = rec + `<p class="bk-end">${this.outAt >= 0 ? '자료 밖 수순이에요. 판을 눌러 백 수를 두면 AI가 흑 응수를 찾아요.' : '자료의 수순이 여기서 끝나요. 흑이 이기는 모양으로 정리된 장면이에요. 판을 눌러 백 수를 더 둬 볼 수 있어요.'}</p>`;
+          html = rec + `<p class="bk-end">${this.outAt >= 0 ? `자료 밖 수순이에요. 판을 눌러 백 수를 ${this.aiOn ? '두면 AI가 흑 응수를 찾아요.' : '둘 수 있어요.'}` : '자료의 수순이 여기서 끝나요. 흑이 이기는 모양으로 정리된 장면이에요. 판을 눌러 백 수를 더 둬 볼 수 있어요.'}</p>`;
         }
       } else if (blackTurn && kids.length === 1) {
         // 흑 무적수가 하나면 '다음' 버튼 하나로 한 수씩 넘김
