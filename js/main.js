@@ -69,6 +69,8 @@
     $('swapBtn').hidden = friend;
     $('swapBtn').textContent = `이 판에서 흑백 바꾸기 (나 → ${colorName(O.other(game.human))})`;
     $('resignBtn').hidden = !online || game.over;
+    // 온라인 대전은 '새 게임'에서 시작. 이 줄은 온라인 대국 중 기권 버튼만 보여 줌
+    $('onlineBar').hidden = $('resignBtn').hidden;
   }
 
   function renderRateCard(humanTurn) {
@@ -396,10 +398,7 @@
 
   onlineSvc.on('game', onOnlineGame);
   onlineSvc.on('peers', () => { if (online) render(); });
-  onlineSvc.on('ready', () => { $('onlineBar').hidden = false; });
-  if (onlineSvc.alwaysShow) $('onlineBar').hidden = false;
   onlineSvc.on('error', (t) => flash(t));
-  $('onlineBtn').addEventListener('click', () => onlineView.open());
   $('resignBtn').addEventListener('click', () => {
     if (!online || game.over) return;
     onlineSvc.resign(game.human);
